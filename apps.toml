@@ -208,5 +208,5 @@ sha256 = "ce5ac6c0880a8fe403c89255a0708ca226ed4634afdf333d332c2c7881721f54"
 name = "Wi-Fi Scanner"
 path = "Network/wifi-scanner-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/wifi-scanner-aarch64.fap.AppImage"
-size = 7465480
-sha256 = "0b499a402a188a355c631402a30cbfb33338b7c50f6cfa622a03162f14846a28"
+size = 7490056
+sha256 = "1c3f67ffa8f6c3447f8b57e4fb8edacdeeb447b6a6df238f15cfc6e59c5b766e"
