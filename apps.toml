@@ -16,15 +16,15 @@ sha256 = "aaeb34247d9402081511c4d43f8a789d74abe90e8fa5f16e11556298bbfc2ad7"
 name = "Browser"
 path = "Network/browser-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/browser-aarch64.fap.AppImage"
-size = 7088648
-sha256 = "a13db28f6c964f11854d463b2696cbe0cb5a0b00d926d36eef717ef7fe898ee5"
+size = 7100936
+sha256 = "495772023e6125650c812bfff0ba315b6fe5e8487c15a662cfda0f25f40391e3"
 
 [[app]]
 name = "Disk Benchmark"
 path = "Test Tools/disk-benchmark-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/disk-benchmark-aarch64.fap.AppImage"
-size = 6916616
-sha256 = "1ee153df166895802677005d4dd80176fecdfe5d07990394df71f9591042b5de"
+size = 6937096
+sha256 = "0871c13ba748af9e6d9f26f3d40f2c7c880970248d7f5fc9ef9acbed2466ef14"
 
 [[app]]
 name = "Dither Test"
@@ -67,15 +67,15 @@ sha256 = "675192adf29dc5143876aa03b8562c8105ef6f53ae0d12fcb926a6a08a8fee42"
 name = "Hello World"
 path = "hello-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/hello-aarch64.fap.AppImage"
-size = 6851080
-sha256 = "3016b901ac62073c1445ac015f7eb7392d8c2544008ed78385b858ad6e88dd72"
+size = 6867464
+sha256 = "25b4947ca50fb2f7211d099f71b2bbc5a1f0f4305dab42bff67a72718a49bb3f"
 
 [[app]]
 name = "Internet radio"
 path = "Media/radio-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/radio-aarch64.fap.AppImage"
-size = 7551496
-sha256 = "f6cb138ce95741594bc872430e53708e92fbef95da6478bf6a572744fb9370ad"
+size = 7531016
+sha256 = "7dbc265efb2168e71aef7de7805f88e15f7bdea8369c48597531a31311f6bf20"
 
 [[app]]
 name = "JavaScript Runtime"
@@ -121,22 +121,22 @@ sha256 = "0ae388565a282d71f7cc1db1c0272f8c1d5302bd3cea1a0e82fe4b5aec82170a"
 name = "Screen Recorder"
 path = "Media/screen-recorder-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/screen-recorder-aarch64.fap.AppImage"
-size = 7264776
-sha256 = "cca2e166c179bdeadb77cb4011a9335e2d0ed2c2eaac958b918d23c043a27b4a"
+size = 7256584
+sha256 = "5a9cf40f32f0350c4b13313a1e3e33ead37223cb4652d0e9f296365a81b58fe5"
 
 [[app]]
 name = "Speed test"
 path = "Network/speedtest-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/speedtest-aarch64.fap.AppImage"
-size = 19327496
-sha256 = "633b3af1a69155089ed9c73a1581506cf6341d25fc22eba35ce0d81943031341"
+size = 19323400
+sha256 = "9acb23f12842cf3e517a57f71a40c37b98e6abd7ee66f2f065e21ad4a340ce62"
 
 [[app]]
 name = "System Monitor"
 path = "System/sysmon-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/sysmon-aarch64.fap.AppImage"
-size = 6879752
-sha256 = "f491df2a559bd76f8cc5e079476d54819f81911087928405a49a622cb273f8cb"
+size = 6887944
+sha256 = "d5b186d5c4c4a5bb12fabe7e81ef4d097edc04d60c873aeb2ea8396079d0f4e2"
 
 [[app]]
 name = "Thermals"
@@ -150,8 +150,8 @@ sha256 = "aeec8ac06fdaa9a1ea27d3967e3da5abe9e87721fd80a8fbfdc3458ef1901855"
 name = "Tone Lab"
 path = "Test Tools/tone-lab-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/tone-lab-aarch64.fap.AppImage"
-size = 6769160
-sha256 = "e8d9ab8f91196d0c0631212aada5b20e4b45bfedc49a47b92ba5871ee5b97db1"
+size = 6785544
+sha256 = "40c4090d249ab8ded94c89330974d7100c4d004b21b1134925f1c62097c137fd"
 
 [[app]]
 name = "Uptime"
@@ -173,22 +173,22 @@ sha256 = "bb8c20188c3156a32c1970629f277dda28a646440cdd347c5bfd48d58165c1c0"
 name = "USB Audio Bridge"
 path = "USB/usb-audio-bridge-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/usb-audio-bridge-aarch64.fap.AppImage"
-size = 7027208
-sha256 = "13d65a23c578d791e8119b7d724ea610626ecb8f418918b32d6e9cbaf9624f4a"
+size = 7019016
+sha256 = "319bf454ca65be5b192a8d65cd761ae99796f9725618880cce08812a9f9fad71"
 
 [[app]]
 name = "USB BT Keyboard Touchpad"
 path = "USB/usb-keyboard-touchpad-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/usb-keyboard-touchpad-aarch64.fap.AppImage"
-size = 6818312
-sha256 = "48d60265b5fd09a356d58af5abb772c4b48e1831b1fc2a520e9cd275e878223e"
+size = 6826504
+sha256 = "c7a33c8ecb5d0635e35474fce3dd3f4dfa3c586457d666475b111d5ca28658d1"
 
 [[app]]
 name = "USB Device Bridge"
 path = "USB/usb-device-bridge-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/usb-device-bridge-aarch64.fap.AppImage"
-size = 7633416
-sha256 = "2a2a0010fafddbddb6d5ae1239a84e364656e7cbafa0efc9a635189f33f2cbf0"
+size = 7641608
+sha256 = "e745b1f598f58dc35cfe7a024fd9d44a4d0e61c52905b2d1491f0b9a85e08887"
 
 [[app]]
 name = "Video Player"
@@ -201,12 +201,12 @@ sha256 = "2e6d26a2d746b387a3eeae7a94e88de6b0e0210115e26775c86d30b9572af420"
 name = "Voice recorder"
 path = "Media/recorder-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/recorder-aarch64.fap.AppImage"
-size = 7490056
-sha256 = "22c2b6f2b7a0e579541f6bcaa863c20de0f436e3f611a54f357b6e7c59c385d4"
+size = 7477768
+sha256 = "ce5ac6c0880a8fe403c89255a0708ca226ed4634afdf333d332c2c7881721f54"
 
 [[app]]
 name = "Wi-Fi Scanner"
 path = "Network/wifi-scanner-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/wifi-scanner-aarch64.fap.AppImage"
-size = 7457288
-sha256 = "a4cec55bb410bfdad835fda65d211706996c88b6db567c4f2917140892429b81"
+size = 7465480
+sha256 = "0b499a402a188a355c631402a30cbfb33338b7c50f6cfa622a03162f14846a28"
