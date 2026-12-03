@@ -60,8 +60,8 @@ sha256 = "03ea3d54ca820e7ffc8eceb5524ebc863e589e62dd7effdb7e00c6efb39e3803"
 name = "FPV Receiver"
 path = "SDR/fpv-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/fpv-aarch64.fap.AppImage"
-size = 7887368
-sha256 = "c8a2df46df82dd908f0c477bfc40448bcd78a9451e117424bc9453f78bd3faa7"
+size = 7891464
+sha256 = "0bbcd20d8aad400e691d0ab1275096d949bc3014c0d4030e3dbe436f4f3dcab6"
 
 [[app]]
 name = "Hello World"
