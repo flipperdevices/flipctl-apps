@@ -121,8 +121,8 @@ sha256 = "0ae388565a282d71f7cc1db1c0272f8c1d5302bd3cea1a0e82fe4b5aec82170a"
 name = "Radio Detector"
 path = "SDR/radio-detector-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/radio-detector-aarch64.fap.AppImage"
-size = 7821832
-sha256 = "8f01247fb9c40b5e33ee7e364f4eaaf096645da13ae9099c90b717670a9b5a15"
+size = 7825928
+sha256 = "4cf648e5719bebb3a30a02ff7975372e987a4b0d5dc5e09dd7abe241bad0116b"
 
 [[app]]
 name = "Screen Recorder"
