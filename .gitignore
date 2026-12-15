@@ -1,0 +1,6 @@
+# Build output: bundles, the cross target, the framework checkouts.
+target/
+
+# Python bytecode from the host tools.
+__pycache__/
+*.pyc
