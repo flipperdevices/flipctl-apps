@@ -11,6 +11,7 @@ url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/bre
 runtime = "py"
 size = 11428
 sha256 = "aaeb34247d9402081511c4d43f8a789d74abe90e8fa5f16e11556298bbfc2ad7"
+icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAQ0lEQVR42r1RMRIAIAiC/v9nWpqsTnSQTVTuAACAJCHA5S4ym9vgi4zqJJkq2d7cg7hbXY/zj6z29E3YTXXeI8plH2z16zvZZLuxXwAAAABJRU5ErkJggg=="
 
 [[app]]
 name = "Browser"
@@ -18,6 +19,7 @@ path = "Network/browser-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/browser-aarch64.fap.AppImage"
 size = 7100936
 sha256 = "495772023e6125650c812bfff0ba315b6fe5e8487c15a662cfda0f25f40391e3"
+icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAR0lEQVR42rWSMQoAIAwDE+j/vxwnFzFYI2YpFC7XoZQkJJngOk8Mn423TN0WkCQA1G7Zua7Ss6trs6CzucJ/RlccG/PPSTMA6x04CEp0lxcAAAAASUVORK5CYII="
 
 [[app]]
 name = "Disk Benchmark"
@@ -25,6 +27,7 @@ path = "Test Tools/disk-benchmark-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/disk-benchmark-aarch64.fap.AppImage"
 size = 6937096
 sha256 = "0871c13ba748af9e6d9f26f3d40f2c7c880970248d7f5fc9ef9acbed2466ef14"
+icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAVklEQVR42p2SUQ7AMAhC9xrvf2X2sy5Nu1oHnwZEiEjS5cARSlJUFwFsiZn7wuuDWfS1ZOS2nQNAdkHLSkjFbsaoOsytxrH2U0Y9qD5B/HV6+favurgBUIlb2fVWDHUAAAAASUVORK5CYII="
 
 [[app]]
 name = "Dither Test"
@@ -32,6 +35,7 @@ path = "Test Tools/dither-test-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/dither-test-aarch64.fap.AppImage"
 size = 965128
 sha256 = "93b918cf6d202df34ed45d74ff46937e0641599982317d1acc23847cd57af9d9"
+icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAKklEQVR42mP8////fwZywH8ogLGx0dj0wDWSohlF46iNI9NGRrLTKrkAAPnLIu5ZpxrBAAAAAElFTkSuQmCC"
 
 [[app]]
 name = "Doom"
@@ -39,6 +43,7 @@ path = "Games/doom-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/doom-aarch64.fap.AppImage"
 size = 29567496
 sha256 = "b7b8ada5ead8e0bfc69826357b9ac43b37797a56cd8941479a2f77cb9174238c"
+icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAU0lEQVR42r2SwQoAIAhDt+j/f3ldEqLMoqJ3EUxxOYkGSUIASQ7JVZNbs9PU1yYckmeT7T9e7mriG6mtFJPoWhBtVpWt7Ue2hJbZ4yoCAK9P7hsFMHBP2RXqkwgAAAAASUVORK5CYII="
 
 [[app]]
 name = "ETH LED"
@@ -47,6 +52,7 @@ url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/eth
 runtime = "py"
 size = 13180
 sha256 = "32fcff5798dcb54184c8b3f56aedcbc95324baff46f4c29a3cc04b4d19ce1106"
+icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAUElEQVR42p2SUQrAMAxC+4b3v7L7WaGMVVb9CpiISrDt0WAe+kHaW3ev0aKxats6EQGYsxKZROuM9aGSJYBdbu3yvQWOrKaW9af6T77+1RY3hAg/92/4pe4AAAAASUVORK5CYII="
 
 [[app]]
 name = "Ethernet Tester"
@@ -55,6 +61,7 @@ url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/eth
 runtime = "py"
 size = 28514
 sha256 = "03ea3d54ca820e7ffc8eceb5524ebc863e589e62dd7effdb7e00c6efb39e3803"
+icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAT0lEQVR42q2QQQoAIAgEHen/X95OQQgWWnNRWFZXsQ1JsgMAq/dMjDXi9oNT1Ki1N7aNoxK3dGs2aHQedd2amSXJOwMBvHLzMpWiPn17ZwKPNj/uT3g/3QAAAABJRU5ErkJggg=="
 
 [[app]]
 name = "FPV Receiver"
@@ -62,6 +69,7 @@ path = "SDR/fpv-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/fpv-aarch64.fap.AppImage"
 size = 7891464
 sha256 = "0bbcd20d8aad400e691d0ab1275096d949bc3014c0d4030e3dbe436f4f3dcab6"
+icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAASklEQVR42mP8////fwYoYGRkZGTAA5DVMhGjARnA1DKhm0QIYFWLzwCChmNTgE2MkRjNRIcBskZcTmQh20/k+pHsUGUcoimHFAAAyEJP3FNhMp0AAAAASUVORK5CYII="
 
 [[app]]
 name = "Hello World"
@@ -69,6 +77,7 @@ path = "hello-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/hello-aarch64.fap.AppImage"
 size = 6867464
 sha256 = "25b4947ca50fb2f7211d099f71b2bbc5a1f0f4305dab42bff67a72718a49bb3f"
+icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAASUlEQVR42r2RSQoAMAgDE///5/RioRTBBdo5qRASlQAgSWhAkm3RNrKzyeoTK8XKhHLuWSqkU9nTMGV6VY7/GLm3U0RXfbbvPxZSiUPdXkxVBQAAAABJRU5ErkJggg=="
 
 [[app]]
 name = "Internet radio"
@@ -76,6 +85,7 @@ path = "Media/radio-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/radio-aarch64.fap.AppImage"
 size = 7531016
 sha256 = "7dbc265efb2168e71aef7de7805f88e15f7bdea8369c48597531a31311f6bf20"
+icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAABwCAYAAAAuYEFgAAAAuUlEQVR42u1YWw7AIAjzkl7SS3Z/y2J8YDEZmzXZD6SKrA1CSuOFRCyBHqCVjz4JNRCNjXq224iF++4B9sJq2eFKDv07RHQnqJvNOOoYUTCoOmqf1PEqaJgUMJuqdqh2BANN7wbGByaaWOqYUi6OOqZCPl0dphDBRECXgY/3HdPnSgx1mB6BP1GH6yR4uwGTozDhFQtQteOM2lGsLNpGPxP4CcpMeNkK1MxKfcd++pnBmuhqZhVtZnUB1hjFnlZa18UAAAAASUVORK5CYII="
 
 [[app]]
 name = "JavaScript Runtime"
@@ -84,6 +94,7 @@ url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/js-
 provides = "js"
 size = 12864008
 sha256 = "ff82b90204c1c0f3373b0fc71e87be52af83d145e732546ec9ec47ed90b878d0"
+icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAR0lEQVR42r2SMQoAIAwDveL/vxwnRaSCZmjG0ISjBElqjpygJEUzFWdTRpD603hB3m9tVGYLwNczy1H7YoYrduqXDwB7q64GMO5XyrzFkzUAAAAASUVORK5CYII="
 
 [[app]]
 name = "NAU8822 Bring-up"
@@ -92,6 +103,7 @@ url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/nau
 runtime = "py"
 size = 3128
 sha256 = "08044ace900b29f45a91b21c01e966a37218ed684aa0b0bd7c7671c6a12bef51"
+icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAASklEQVR42rWSwQoAIAhDt9H//3JdCjw0qbDdVOZjKGDUp9xcqFQkOarKaTHjjqov2bKsKqW5O8a6uUUkeU3LPmf1VJbt1MMXIwAMSIFbuKsnDG8AAAAASUVORK5CYII="
 
 [[app]]
 name = "Network LEDs"
@@ -100,6 +112,7 @@ url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/net
 runtime = "py"
 size = 5338
 sha256 = "680ee987ab66fec2f14df0927e59c2ad8d39e3c4d72442251d1246c6c8e07f29"
+icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAKklEQVR42mNgGDDwHwqI5TPCBEmxhJGRkZGJ7k6lTuCQwifbj0NII/0BAKS+P9CJc0mpAAAAAElFTkSuQmCC"
 
 [[app]]
 name = "Ping"
@@ -108,6 +121,7 @@ url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/pin
 runtime = "py"
 size = 7813
 sha256 = "6abbfd94ea3dae8b851158edc6878fcdaff0803d23398bf85fb5b1d60f829bd0"
+icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAALUlEQVR42mNgoCX4////f6ppZiTVREZGRkbaO5ciPw68kxjJ0oQeslSN6MEDAD/LJ+MGFZ+HAAAAAElFTkSuQmCC"
 
 [[app]]
 name = "Python Runtime"
@@ -116,6 +130,7 @@ url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/pyt
 provides = "py"
 size = 31255048
 sha256 = "0ae388565a282d71f7cc1db1c0272f8c1d5302bd3cea1a0e82fe4b5aec82170a"
+icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAR0lEQVR4nL3SwQoAIAgD0Dn6/1+2S3SQRBuRx8lDQQ2AQyxXDNVpfAVdhdbFPGQtzCS3CmfQF76CJQKA0UBx5d3/+zntu8WaKjsOEiFAT08AAAAASUVORK5CYII="
 
 [[app]]
 name = "Radio Detector"
@@ -123,6 +138,7 @@ path = "SDR/radio-detector-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/radio-detector-aarch64.fap.AppImage"
 size = 7825928
 sha256 = "4cf648e5719bebb3a30a02ff7975372e987a4b0d5dc5e09dd7abe241bad0116b"
+icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAP0lEQVR42mNgIA6UotFEA5I0luJhlxKjiYFY20oJyGG1kWTPw8B/PBin0/4TgbG6iliN1LORZD9SBZQSoCkHAH00M1vLFBTyAAAAAElFTkSuQmCC"
 
 [[app]]
 name = "Screen Recorder"
@@ -130,6 +146,7 @@ path = "Media/screen-recorder-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/screen-recorder-aarch64.fap.AppImage"
 size = 7256584
 sha256 = "5a9cf40f32f0350c4b13313a1e3e33ead37223cb4652d0e9f296365a81b58fe5"
+icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAQAAAC1QeVaAAAASUlEQVR4nH2QQQ4AIAjDKvH/X8ZED7BF3YmsY1HgowHkh3GHCWGGBEOz2hOGZNJaU8H9Np365jErxJSeBgq+ziCyf1ZRt63+qgW7mw0RQwfoLgAAAABJRU5ErkJggg=="
 
 [[app]]
 name = "Speed test"
@@ -137,6 +154,7 @@ path = "Network/speedtest-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/speedtest-aarch64.fap.AppImage"
 size = 19323400
 sha256 = "9acb23f12842cf3e517a57f71a40c37b98e6abd7ee66f2f065e21ad4a340ce62"
+icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAATklEQVR42sWSORIAIAgDhf//eW0slAFBGlNCQrjGaEJsAMAliohbgYXIwc3fBFFHWi3Qdtt5AFoV2eVo5ryLDs7TXJVWs9m1/TkvN/yLCRxnU8Xm2QNGAAAAAElFTkSuQmCC"
 
 [[app]]
 name = "System Monitor"
@@ -144,6 +162,7 @@ path = "System/sysmon-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/sysmon-aarch64.fap.AppImage"
 size = 6887944
 sha256 = "d5b186d5c4c4a5bb12fabe7e81ef4d097edc04d60c873aeb2ea8396079d0f4e2"
+icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAT0lEQVR42rWSMQ7AMAgDc/z/z9epQ9MooZbqDZCFbUB1JEiIqjVCVKqoTiSAJfluzsNdrfpubOQ95qdN7VQBOqmSPgCdE6xU8MVf18Y/uAA+Q1fFvcJxhwAAAABJRU5ErkJggg=="
 
 [[app]]
 name = "Thermals"
@@ -152,6 +171,7 @@ url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/the
 runtime = "py"
 size = 4716
 sha256 = "aeec8ac06fdaa9a1ea27d3967e3da5abe9e87721fd80a8fbfdc3458ef1901855"
+icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAUElEQVR42r2RSQ7AMAgDGZT/f9m99GBFoVnUdo4gg8ERBbqJHVxQiXNnmA9pq0KA5Y295e83/nOjJAGMIvFazkRVL+Mt3JbTW2WW39ODjrgATw9nznKLd0AAAAAASUVORK5CYII="
 
 [[app]]
 name = "Tone Lab"
@@ -159,6 +179,7 @@ path = "Test Tools/tone-lab-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/tone-lab-aarch64.fap.AppImage"
 size = 6785544
 sha256 = "40c4090d249ab8ded94c89330974d7100c4d004b21b1134925f1c62097c137fd"
+icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAMElEQVR42mNgGDDwHwpIkkcWwKYZmzwTRU4kxgZ0eSaqBxQ+GykKZfoDxsHlHHwAADjfQ8IyZ5M6AAAAAElFTkSuQmCC"
 
 [[app]]
 name = "Uptime"
@@ -167,6 +188,7 @@ url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/upt
 runtime = "js"
 size = 4040
 sha256 = "1ae9cfa4609778d185e92dd05bf3cc7a99fe6435c260c52a40f256da1ed334f0"
+icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAATUlEQVR42q2S2woAIAxCNfr/X7aXgojJaHUeJ7vgJA4kCQEkGdWhCQyhHjW4IaveUCWb7LTyxn5zze6sbbT2T+rmZEb8f0c1OXzO6i0Dqp9L12hJUxYAAAAASUVORK5CYII="
 
 [[app]]
 name = "USB Analyzer"
@@ -175,6 +197,7 @@ url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/usb
 runtime = "py"
 size = 54201
 sha256 = "bb8c20188c3156a32c1970629f277dda28a646440cdd347c5bfd48d58165c1c0"
+icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAS0lEQVR42r2SwQoAIAhDN///n9fVKDUp2sVAnk4NCCRJSGQZVMEp1IJ3gJwmq93KdmqLJH1MrR1v2Sej9/VWWXVeZuqe49nPMfzWANfiZ7AgIk9rAAAAAElFTkSuQmCC"
 
 [[app]]
 name = "USB Audio Bridge"
@@ -182,6 +205,7 @@ path = "USB/usb-audio-bridge-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/usb-audio-bridge-aarch64.fap.AppImage"
 size = 7019016
 sha256 = "319bf454ca65be5b192a8d65cd761ae99796f9725618880cce08812a9f9fad71"
+icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAOElEQVR42mNgoBb4DwRkacKlEaeBMAlkBeiKUfj/kQBBxch8dA2EbB5gjWT5kexQpTgeKUo5dAEAonW3SayBm2EAAAAASUVORK5CYII="
 
 [[app]]
 name = "USB BT Keyboard Touchpad"
@@ -189,6 +213,7 @@ path = "USB/usb-keyboard-touchpad-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/usb-keyboard-touchpad-aarch64.fap.AppImage"
 size = 6826504
 sha256 = "c7a33c8ecb5d0635e35474fce3dd3f4dfa3c586457d666475b111d5ca28658d1"
+icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAARElEQVR4nM2RMQoAIAwDjfj/L5+4iVaowcFbSkrSDC0lCUDW+1lI1sWBEwSos8jMd43XrZiNLVpGZkma9RZcDSf8P7p0TXRbu4TJGy8AAAAASUVORK5CYII="
 
 [[app]]
 name = "USB Device Bridge"
@@ -196,6 +221,7 @@ path = "USB/usb-device-bridge-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/usb-device-bridge-aarch64.fap.AppImage"
 size = 7641608
 sha256 = "e745b1f598f58dc35cfe7a024fd9d44a4d0e61c52905b2d1491f0b9a85e08887"
+icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAT0lEQVR42q2SSQ4AMAgCwf//mV6bNopdOBkNjhqBRJKEQlGZKnM4kiPfjdrpqkkAEJ19jsZyucCr3DXLVeZiFluzOxodmSS/fs5mXAkZcQCAF2uw61YEAgAAAABJRU5ErkJggg=="
 
 [[app]]
 name = "Video Player"
@@ -203,6 +229,7 @@ path = "Media/video-player-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/video-player-aarch64.fap.AppImage"
 size = 961032
 sha256 = "2e6d26a2d746b387a3eeae7a94e88de6b0e0210115e26775c86d30b9572af420"
+icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAQklEQVR42sWSOQIAIAzCQv//Z1xdrIqDLEzpQSvbJlABSNKNAyjtSALadqXFKp2k0jVacE7xGOygJbiDnu744XNSDRz6JC2qpZAoAAAAAElFTkSuQmCC"
 
 [[app]]
 name = "Voice recorder"
@@ -210,6 +237,7 @@ path = "Media/recorder-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/recorder-aarch64.fap.AppImage"
 size = 7477768
 sha256 = "ce5ac6c0880a8fe403c89255a0708ca226ed4634afdf333d332c2c7881721f54"
+icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAQAAAC1QeVaAAAAPUlEQVR4nGNggIH/cIgB/jMYwiGG9H+GSjj8Tx2d/7HohCuAcJAhKZLo/kSyF919aHx0Y7EAHMIEJLEYCgCkO0FgKhNKdAAAAABJRU5ErkJggg=="
 
 [[app]]
 name = "Wi-Fi Scanner"
@@ -217,3 +245,4 @@ path = "Network/wifi-scanner-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/wifi-scanner-aarch64.fap.AppImage"
 size = 7502344
 sha256 = "8f1498e1e8df82dd41ccd52f49e6a5e4737f74056069393cfb7258944923f5f1"
+icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAjklEQVR4nJWSUQ6DMAxDnWlwh7HDAndlHAI+OmUqyDWhA0sINfjFUaghVpKznfiqUFjzTi86zwBa8awE78kP/FcTFXX2oitKaOFvTwC9wO/8/uQxw0QddQAwSYM1p4H3YTc2WzBW+Wc91UbxWbTVRGaQOvY46Anbo7Bqhx1002a8crV+ITxqbSEHXbk5ob6GeBjcUCqkKgAAAABJRU5ErkJggg=="
