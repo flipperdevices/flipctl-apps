@@ -2,15 +2,18 @@
 # Turn an app under apps/ into an aarch64 AppImage, here on the x86_64 host.
 #
 # Nothing aarch64 runs on this host, so every step is arch-neutral: cargo cross-builds
-# the program in the flipctl-cross container build_deploy.sh already has, a Python
+# the program in the flipctl-cross container flipctl's own --cross build uses, a Python
 # script lays out the AppDir, and appimagetool's mksquashfs packs it behind the
 # aarch64 runtime, which is prepended as a file. The result lands in target/appimage
-# and build_deploy.sh --apps pushes it to ~/Apps on the device.
+# and tools/appimage/deploy.sh pushes it to ~/Apps on the device.
 #
 # Usage:
 #   tools/appimage/build.sh apps/radio      one app, as radio-aarch64.fap.AppImage
 #   tools/appimage/build.sh --all           every app under apps/
 #   tools/appimage/build.sh --check FILE    list a bundle's squashfs and assert its shape
+#   tools/appimage/build.sh --framework apps/radio
+#                                           fetch the flipctl-slint revision an app pins
+#                                           and print where it is
 #   tools/appimage/build.sh --native ...    the same, using the host's own tools
 #
 # --native is for a build host that has the toolchain but no docker, which is what
@@ -22,6 +25,11 @@
 # Both upstream tools are pinned by sha256 in tools.lock and fetched once into
 # target/appimage/tools. SOURCE_DATE_EPOCH is the commit's time, so two builds of one
 # tree give one hash.
+#
+# The framework is flipctl-slint at the revision each app pins: a crate in its
+# Cargo.toml, which cargo fetches itself, and anything else in a framework.lock. The
+# bundle takes the font licenses from it, and a runtime its widgets and theme too.
+# FLIPCTL_FRAMEWORK names a checkout to use instead, for changing both at once.
 set -euo pipefail
 
 HERE=$(cd "$(dirname "$0")/../.." && pwd)
@@ -32,6 +40,7 @@ TOOLS="$OUT/tools"
 # flipctl's, sharing only the registry cache.
 XT="$HERE/target/cross/apps"
 CARGO_HOME_DIR="$HERE/target/cross/home"
+GIT_VOLUME=flipctl-apps-cargo-git
 TARGET=aarch64-unknown-linux-gnu
 # Whether the containers are used, and what the repository and the output are called
 # from inside whatever runs the steps: the container mounts them, native mode is
@@ -48,8 +57,11 @@ TOOL=appimagetool-x86_64
 # that name on a machine whose own gcc is already the right one.
 XTARGET_ARG=(--target "$TARGET")
 RELDIR=$TARGET/release
+FRAMEWORK_URL=https://github.com/flipperdevices/flipctl-slint
+# The framework as the bundle container sees it, mounted per app.
+FW_MOUNT=()
 
-usage() { sed -n '2,17p' "$0"; }
+usage() { sed -n '2,20p' "$0"; }
 
 # What native mode needs, named the way build-flipctl.sh names what it needs: a build
 # that is going to stop should stop before it has built anything.
@@ -98,7 +110,7 @@ preflight_cross() {
 # build` falls back to the classic builder and says so on every run, and
 # DOCKER_BUILDKIT=1 fails outright rather than helping. Held rather than streamed: on
 # a good build the classic builder's notice is the only thing said, and a bad one has
-# to be read in full. Same lines as build_deploy.sh, for the same reason.
+# to be read in full. Same lines as flipctl-slint's build_deploy.sh, for the same reason.
 docker_image() {
     local tag=$1 dockerfile=$2 context=$3
     local image said
@@ -135,6 +147,69 @@ fetch_tools() {
     fi
 }
 
+# The framework revision an app pins, or nothing when it pins none.
+framework_rev() {
+    local app=$1
+    if [ -f "$HERE/apps/$app/Cargo.toml" ]; then
+        python3 -c 'import sys, tomllib
+m = tomllib.load(open(sys.argv[1], "rb"))
+for table in ("dependencies", "build-dependencies"):
+    dep = m.get(table, {}).get("flipctl-app")
+    if isinstance(dep, dict) and "rev" in dep:
+        print(dep["rev"])
+        break' "$HERE/apps/$app/Cargo.toml"
+    elif [ -f "$HERE/apps/$app/framework.lock" ]; then
+        sed -e 's/#.*//' -e '/^[[:space:]]*$/d' "$HERE/apps/$app/framework.lock" | head -n1 | tr -d '[:space:]'
+    fi
+}
+
+# A checkout of the framework at `rev`, fetched once from a local mirror and kept
+# by revision, since a revision never changes.
+framework_dir() {
+    local rev=$1
+    if [ -n "${FLIPCTL_FRAMEWORK:-}" ]; then
+        (cd "$FLIPCTL_FRAMEWORK" && pwd)
+        return
+    fi
+    local root=$HERE/target/framework
+    local dir=$root/$rev mirror=$root/mirror.git
+    if [ ! -d "$dir" ]; then
+        if [ ! -d "$mirror" ]; then
+            git clone -q --bare "$FRAMEWORK_URL" "$mirror" >&2
+        fi
+        if ! git -C "$mirror" cat-file -e "$rev^{commit}" 2>/dev/null; then
+            git -C "$mirror" fetch -q "$FRAMEWORK_URL" "$rev" >&2
+        fi
+        rm -rf "$dir.part"
+        mkdir -p "$dir.part"
+        git -C "$mirror" archive "$rev" | tar -x -C "$dir.part"
+        mv "$dir.part" "$dir"
+    fi
+    printf '%s\n' "$dir"
+}
+
+# The theme a runtime lends its scripts, from the framework's own tokens.toml by a
+# plain flipper-ui build. Into a target directory of its own: a local checkout's
+# target belongs to its own builds, made with another toolchain.
+framework_theme() {
+    local fw=$1
+    local dir
+    dir=$HERE/target/framework/theme/$(basename "$fw")
+    mkdir -p "$dir" "$CARGO_HOME_DIR"
+    if [ "$NATIVE" = 1 ]; then
+        CARGO_TARGET_DIR="$dir" cargo build -q --locked \
+            --manifest-path "$fw/crates/flipper-ui/Cargo.toml" >&2
+    else
+        docker run --rm -u "$(id -u):$(id -g)" \
+            -v "$fw:/framework:ro" -v "$dir:/target" -e CARGO_TARGET_DIR=/target \
+            -v "$CARGO_HOME_DIR:/cargo" -e CARGO_HOME=/cargo \
+            flipctl-cross \
+            cargo build -q --locked --manifest-path /framework/crates/flipper-ui/Cargo.toml >&2
+    fi
+    find "$dir" -path '*/build/flipper-ui*/out/theme.slint' -printf '%T@ %p\n' \
+        | sort -n | tail -n1 | cut -d' ' -f2-
+}
+
 # The program, cross-built, and its link surface checked: a framework app needs libc,
 # libm and libgcc_s and nothing else, so anything more is a C dependency creeping in.
 cross_build() {
@@ -159,10 +234,15 @@ cross_build() {
         readelf -d "$XT/$RELDIR/$bin" \
             | awk '/NEEDED/ { gsub(/[][]/, "", $5); print $5 }' | sort > "$OUT/$app.needed"
     else
+        # The framework is a git dependency, and cargo maps the packs of its git cache
+        # shared, which a virtiofs mount refuses ("failed to mmap ... No such device").
+        # So that part of the cargo home is a volume, handed to us once it exists.
+        docker volume create "$GIT_VOLUME" >/dev/null
+        docker run --rm -v "$GIT_VOLUME:/git" flipctl-cross chown "$(id -u):$(id -g)" /git
         docker run --rm -u "$(id -u):$(id -g)" \
             -v "$HERE:/src" -w /src \
             -v "$XT:/target" -e CARGO_TARGET_DIR=/target \
-            -v "$CARGO_HOME_DIR:/cargo" -e CARGO_HOME=/cargo \
+            -v "$CARGO_HOME_DIR:/cargo" -e CARGO_HOME=/cargo -v "$GIT_VOLUME:/cargo/git" \
             "${cxx_env[@]}" \
             flipctl-cross \
             sh -c "cargo build --release --locked --target $TARGET --manifest-path apps/$app/Cargo.toml && \
@@ -189,7 +269,7 @@ in_bundle() {
             TMPDIR="$OUT/tmp" "$@"
     else
         docker run --rm --platform linux/amd64 -u "$(id -u):$(id -g)" \
-            -v "$HERE:/src" -w /src -v "$OUT:/out" \
+            -v "$HERE:/src" -w /src -v "$OUT:/out" "${FW_MOUNT[@]}" \
             -e SOURCE_DATE_EPOCH="$(git -C "$HERE" log -1 --format=%ct)" -e ARCH=aarch64 \
             -e TMPDIR=/tmp \
             flipctl-bundle "$@"
@@ -203,6 +283,21 @@ build_app() {
     [ -f "$HERE/apps/$app/app.toml" ] || { echo "no manifest at apps/$app/app.toml" >&2; exit 1; }
     version=$(git -C "$HERE" describe --always --dirty)
     mkdir -p "$OUT/tmp"
+
+    local rev fw fwdir theme=()
+    rev=$(framework_rev "$app")
+    [ -n "$rev" ] || { echo "apps/$app pins no framework: a rev in Cargo.toml, or a framework.lock" >&2; exit 1; }
+    fw=$(framework_dir "$rev")
+    FW_MOUNT=(-v "$fw:/framework:ro")
+    fwdir=/framework
+    [ "$NATIVE" = 1 ] && fwdir=$fw
+    # Only a runtime lends its scripts the widgets, and only it needs the theme built.
+    if grep -q '^provides *=' "$HERE/apps/$app/app.toml"; then
+        local made
+        made=$(framework_theme "$fw")
+        [ -n "$made" ] || { echo "no theme.slint came out of $fw" >&2; exit 1; }
+        theme=(--theme "$SRCDIR/${made#"$HERE"/}")
+    fi
 
     # A crate is built and its binary staged. An app with an AppRun of its own is
     # staged as it stands: that is a runtime bundle, which carries files and pinned
@@ -225,7 +320,7 @@ build_app() {
     fi
     echo "== staging $app =="
     in_bundle python3 "$SRCDIR/tools/appimage/bundle.py" stage "apps/$app" "$OUTDIR/$app/AppDir" \
-        "${staged[@]}" --version "$version" --repo "$SRCDIR"
+        "${staged[@]}" --version "$version" --repo "$SRCDIR" --framework "$fwdir" "${theme[@]}"
     # `.fap.AppImage`, after the Flipper Zero's own word for an app: a folder holds
     # AppImages from anywhere, and the double extension says at a glance which ones
     # are for the panel rather than for a desktop. The architecture is in the name
@@ -281,6 +376,15 @@ fi
 
 [ $# -ge 1 ] || { usage; exit 2; }
 mkdir -p "$OUT"
+# Needs neither container nor tools: a checkout is git and tar.
+if [ "$1" = --framework ]; then
+    [ $# -eq 2 ] || { usage; exit 2; }
+    app=$(basename "$2")
+    rev=$(framework_rev "$app")
+    [ -n "$rev" ] || { echo "apps/$app pins no framework" >&2; exit 1; }
+    framework_dir "$rev"
+    exit 0
+fi
 if [ "$NATIVE" = 1 ]; then
     preflight_native
 else
@@ -293,7 +397,7 @@ case "$1" in
     -h|--help) usage ;;
     --all)
         # A directory under apps/ is an app when it has a manifest, which is how
-        # stage.sh and build_deploy.sh decide it too. The rest are not: a folder of
+        # stage.sh and deploy.sh decide it too. The rest are not: a folder of
         # script apps like "Test Tools" carries no app.toml of its own, and neither
         # does a __pycache__ the interpreter left behind.
         for dir in "$HERE"/apps/*/; do

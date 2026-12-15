@@ -1,5 +1,5 @@
-# Cross-build flipctl for the Flipper without an aarch64 machine, for
-# ./build_deploy.sh --cross.
+# Cross-build an app for the Flipper without an aarch64 machine, for
+# tools/appimage/build.sh. flipctl-slint keeps the same file for its own --cross build.
 #
 # A cross needs a linker for the libc it links against and nothing else, because
 # nothing in flipctl links a C library except libc: EGL and the GPU loader are

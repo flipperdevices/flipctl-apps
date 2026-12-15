@@ -6,6 +6,7 @@ build has produced the binary. Everything here is file handling: the manifest is
 read with tomllib, the AppDir is laid out, and appimagetool packs it afterwards.
 
     bundle.py stage APP_DIR APPDIR --binary FILE --version TEXT [--repo DIR]
+                    [--framework DIR] [--theme FILE]
 
 The AppDir root carries what flipctl reads (app.toml, the icon) and what AppImage
 tooling expects (AppRun, a .desktop, .DirIcon), and usr/ carries the program.
@@ -123,7 +124,7 @@ def render_apprun(command: str) -> str:
     return (HERE / "AppRun.in").read_text().replace("@COMMAND@", command)
 
 
-def copy_licenses(repo: Path, app_dir: Path, doc: Path, program: str) -> None:
+def copy_licenses(repo: Path, framework: Path, app_dir: Path, doc: Path, program: str) -> None:
     """What a distribution has to carry: the crate attributions generated for this
     app, our own license, the texts REUSE points at, and the three fonts' terms, since
     their glyphs are compiled into the binary."""
@@ -140,12 +141,13 @@ def copy_licenses(repo: Path, app_dir: Path, doc: Path, program: str) -> None:
     if notice.is_file():
         shutil.copy2(notice, doc / notice.name)
     shutil.copy2(repo / "LICENSE", doc / "LICENSE")
-    texts = repo / "LICENSES"
-    if texts.is_dir():
-        (doc / "LICENSES").mkdir(exist_ok=True)
-        for text in sorted(texts.glob("*.txt")):
-            shutil.copy2(text, doc / "LICENSES" / text.name)
-    for font in sorted((repo / "third_party" / "flipctl-fonts").glob("*/")):
+    # Ours and the framework's: the bundle carries files under both.
+    for texts in dict.fromkeys((repo / "LICENSES", framework / "LICENSES")):
+        if texts.is_dir():
+            (doc / "LICENSES").mkdir(exist_ok=True)
+            for text in sorted(texts.glob("*.txt")):
+                shutil.copy2(text, doc / "LICENSES" / text.name)
+    for font in sorted((framework / "third_party" / "flipctl-fonts").glob("*/")):
         for terms in sorted(font.glob("LICENSE*")):
             target = doc / "fonts" / font.name
             target.mkdir(parents=True, exist_ok=True)
@@ -252,35 +254,37 @@ def stage_node(app_dir: Path, appdir: Path, tools: Path) -> None:
         os.chmod(addon, 0o755)
 
 
-def stage_ui(repo: Path, appdir: Path) -> None:
+def stage_ui(framework: Path, theme: Path | None, appdir: Path) -> None:
     """The widget library as a script's compiler sees it.
 
     The same `.slint` files flipctl and every Rust app compile, the theme generated
     from tokens.toml, and the three fonts at the relative path `fonts.slint` imports
-    them by. Laid out as they are in the repository, because those imports are
+    them by. Laid out as they are in the framework, because those imports are
     relative and a flatter tree would not resolve.
     """
+    if theme is None or not theme.is_file():
+        sys.exit("no generated theme.slint; build.sh makes one from the framework")
     ui = appdir / "usr" / "share" / "flipctl-ui"
-    shutil.copytree(repo / "crates/flipper-ui/ui", ui / "crates/flipper-ui/ui")
-    shutil.copytree(repo / "crates/flipctl-app/ui", ui / "crates/flipctl-app/ui")
+    shutil.copytree(framework / "crates/flipper-ui/ui", ui / "crates/flipper-ui/ui")
+    shutil.copytree(framework / "crates/flipctl-app/ui", ui / "crates/flipctl-app/ui")
     shutil.copytree(
-        repo / "third_party/flipctl-fonts",
+        framework / "third_party/flipctl-fonts",
         ui / "third_party/flipctl-fonts",
         ignore=shutil.ignore_patterns("*.glyphs"),
     )
-    # The newest, since target/ keeps one per build configuration and an old one can
-    # be missing tokens added since.
-    theme = max(
-        (repo / "target").rglob("build/flipper-ui-*/out/theme.slint"),
-        key=lambda p: p.stat().st_mtime,
-        default=None,
-    )
-    if theme is None:
-        sys.exit("no generated theme.slint under target/; build flipper-ui first")
     shutil.copy2(theme, ui / "theme.slint")
 
 
-def stage(app_dir: Path, appdir: Path, binary: Path | None, version: str, repo: Path) -> None:
+def stage(
+    app_dir: Path,
+    appdir: Path,
+    binary: Path | None,
+    version: str,
+    repo: Path,
+    framework: Path | None = None,
+    theme: Path | None = None,
+) -> None:
+    framework = framework or repo
     manifest = load_manifest(app_dir)
     kind = kind_of(app_dir, manifest)
     if kind == "unknown":
@@ -307,7 +311,7 @@ def stage(app_dir: Path, appdir: Path, binary: Path | None, version: str, repo: 
         # The drawing stack is what a runtime lends the scripts it runs. An app that
         # brings its own program has no use for it.
         if manifest.get("provides"):
-            stage_ui(repo, appdir)
+            stage_ui(framework, theme, appdir)
 
     icon_name = f"{app_id}.png"
     source_icon = app_dir / manifest["icon"] if manifest.get("icon") else HERE / "flipctl.png"
@@ -319,7 +323,7 @@ def stage(app_dir: Path, appdir: Path, binary: Path | None, version: str, repo: 
     (appdir / f"{app_id}.desktop").write_text(
         desktop_entry(app_id, manifest.get("name", app_id), version)
     )
-    copy_licenses(repo, app_dir, appdir / "usr" / "share" / "doc" / program, program)
+    copy_licenses(repo, framework, app_dir, appdir / "usr" / "share" / "doc" / program, program)
     if kind == "staged":
         # What the bundle carries, beside our own terms: the binding is Slint's, under
         # the same tri-license the Rust one is taken under, and uv is Apache-2.0/MIT.
@@ -370,9 +374,11 @@ def main(argv: list[str]) -> None:
     st.add_argument("--binary", type=Path, help="the cross-built program, for a crate")
     st.add_argument("--version", required=True, help="what X-AppImage-Version says")
     st.add_argument("--repo", type=Path, default=HERE.parent.parent, help="the repository root, for the licenses")
+    st.add_argument("--framework", type=Path, help="the flipctl-slint checkout the app pins, for the widgets and fonts")
+    st.add_argument("--theme", type=Path, help="theme.slint generated from that checkout, for a runtime")
     args = parser.parse_args(argv)
     if args.command == "stage":
-        stage(args.app_dir, args.appdir, args.binary, args.version, args.repo)
+        stage(args.app_dir, args.appdir, args.binary, args.version, args.repo, args.framework, args.theme)
 
 
 if __name__ == "__main__":

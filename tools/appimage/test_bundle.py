@@ -19,6 +19,8 @@ from pathlib import Path
 import bundle
 
 REPO = Path(__file__).resolve().parent.parent.parent
+# The flipctl-slint checkout the runtimes pin, as build.sh --framework prints it.
+FRAMEWORK = os.environ.get("FLIPCTL_FRAMEWORK")
 
 
 class Manifests(unittest.TestCase):
@@ -46,7 +48,9 @@ class Manifests(unittest.TestCase):
         each can drift. A wrong table wraps a line one word early or one word late,
         which nobody notices until a traceback is unreadable on the panel.
         """
-        rust = (REPO / "crates/flipper-ui/src/font/title.rs").read_text()
+        if not FRAMEWORK:
+            self.skipTest("FLIPCTL_FRAMEWORK unset; ci/test.sh fetches the framework")
+        rust = (Path(FRAMEWORK) / "crates/flipper-ui/src/font/title.rs").read_text()
         advances = "".join(re.findall(r"advance:\s*(\d+)", rust))
         self.assertEqual(len(advances), 95, "ASCII 32..126, one digit each")
 
