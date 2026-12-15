@@ -17,7 +17,7 @@ publish = false
 # framework, and through it the widgets, the panel's fonts and the Slint software
 # renderer.
 [dependencies]
-flipctl-app = { path = "../../crates/flipctl-app" }
+flipctl-app = { git = "https://github.com/flipperdevices/flipctl-slint", rev = "a734454954b853676b867f5a00dd3b39e4a39790" }
 slint = { version = "1.17", default-features = false, features = ["compat-1-2", "backend-winit-wayland", "renderer-software", "std"] }
 # For one call: a measuring program is asked to die with the app.
 libc = "0.2"
@@ -25,11 +25,11 @@ libc = "0.2"
 # The panel's own renderer, for the tests: they draw the page headlessly and read
 # the pixels back. Tests only, so an app built on the device never compiles it.
 [dev-dependencies]
-flipper-ui = { path = "../../crates/flipper-ui", default-features = false, features = ["slint"] }
+flipper-ui = { git = "https://github.com/flipperdevices/flipctl-slint", rev = "a734454954b853676b867f5a00dd3b39e4a39790", default-features = false, features = ["slint"] }
 png = "0.17"
 
 [build-dependencies]
-flipctl-app = { path = "../../crates/flipctl-app", features = ["build"] }
+flipctl-app = { git = "https://github.com/flipperdevices/flipctl-slint", rev = "a734454954b853676b867f5a00dd3b39e4a39790", features = ["build"] }
 
 [profile.release]
 opt-level = "z"

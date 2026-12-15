@@ -13,7 +13,7 @@ license = "MIT"
 publish = false
 
 [dependencies]
-flipctl-app = { path = "../../crates/flipctl-app", features = ["device"] }
+flipctl-app = { git = "https://github.com/flipperdevices/flipctl-slint", rev = "a734454954b853676b867f5a00dd3b39e4a39790", features = ["device"] }
 slint = { version = "1.17", default-features = false, features = ["compat-1-2", "backend-winit-wayland", "renderer-software", "std"] }
 libc = "0.2"
 # Bluetooth: the HID service, the advertisement and the pairing agent are objects
@@ -24,11 +24,11 @@ zbus = { version = "5", default-features = false, features = ["async-io"] }
 # The panel's own renderer, for the tests: they draw the page headlessly and read
 # the pixels back. Tests only, so an app built on the device never compiles it.
 [dev-dependencies]
-flipper-ui = { path = "../../crates/flipper-ui", default-features = false, features = ["slint"] }
+flipper-ui = { git = "https://github.com/flipperdevices/flipctl-slint", rev = "a734454954b853676b867f5a00dd3b39e4a39790", default-features = false, features = ["slint"] }
 png = "0.17"
 
 [build-dependencies]
-flipctl-app = { path = "../../crates/flipctl-app", features = ["build"] }
+flipctl-app = { git = "https://github.com/flipperdevices/flipctl-slint", rev = "a734454954b853676b867f5a00dd3b39e4a39790", features = ["build"] }
 
 [profile.release]
 opt-level = "z"

@@ -16,9 +16,9 @@ publish = false
 # sound from the sound server's, and the encoders and the MP4 writer are compiled
 # in, so nothing on the device has to be installed.
 [dependencies]
-flipctl-app = { path = "../../crates/flipctl-app" }
+flipctl-app = { git = "https://github.com/flipperdevices/flipctl-slint", rev = "a734454954b853676b867f5a00dd3b39e4a39790" }
 # The frame stream's format, shared with flipctl, which writes it.
-flipper-ui = { path = "../../crates/flipper-ui", default-features = false }
+flipper-ui = { git = "https://github.com/flipperdevices/flipctl-slint", rev = "a734454954b853676b867f5a00dd3b39e4a39790", default-features = false }
 slint = { version = "1.17", default-features = false, features = [
     "compat-1-2", "backend-winit-wayland", "renderer-software", "std" ] }
 # localtime_r for the file name.
@@ -32,10 +32,10 @@ openh264 = { version = "0.9", default-features = false, features = ["source"] }
 mp3lame-encoder = { version = "0.3", default-features = false, features = ["std"] }
 
 [dev-dependencies]
-flipctl-app = { path = "../../crates/flipctl-app", features = ["render"] }
+flipctl-app = { git = "https://github.com/flipperdevices/flipctl-slint", rev = "a734454954b853676b867f5a00dd3b39e4a39790", features = ["render"] }
 
 [build-dependencies]
-flipctl-app = { path = "../../crates/flipctl-app", features = ["build"] }
+flipctl-app = { git = "https://github.com/flipperdevices/flipctl-slint", rev = "a734454954b853676b867f5a00dd3b39e4a39790", features = ["build"] }
 # The C++ compiler cc would pick for the target, to find its static runtime.
 cc = "1"
 

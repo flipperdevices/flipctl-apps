@@ -5061,10 +5061,10 @@ SOFTWARE.
 ## MIT License (MIT)
 
 Used by:
-  * disk-benchmark-app 0.1.0 (https://crates.io/crates/disk-benchmark-app)
   * flipctl-app 0.1.0 (https://crates.io/crates/flipctl-app)
   * flipper-tokens 0.1.0 (https://crates.io/crates/flipper-tokens)
   * flipper-ui 0.1.0 (https://crates.io/crates/flipper-ui)
+  * disk-benchmark-app 0.1.0 (https://crates.io/crates/disk-benchmark-app)
   * chrono 0.4.45 (https://github.com/chronotope/chrono)
   * dpi 0.1.2 (https://github.com/rust-windowing/winit)
   * integer-sqrt 0.1.5 (https://github.com/derekdreery/integer-sqrt-rs)

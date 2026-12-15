@@ -16,11 +16,11 @@ publish = false
 # drawing: flipctl-app is the framework, and through it the widgets, the panel's
 # fonts and the Slint software renderer.
 [dependencies]
-flipctl-app = { path = "../../crates/flipctl-app" }
+flipctl-app = { git = "https://github.com/flipperdevices/flipctl-slint", rev = "a734454954b853676b867f5a00dd3b39e4a39790" }
 slint = { version = "1.17", default-features = false, features = ["compat-1-2", "backend-winit-wayland", "renderer-software", "std"] }
 
 [build-dependencies]
-flipctl-app = { path = "../../crates/flipctl-app", features = ["build"] }
+flipctl-app = { git = "https://github.com/flipperdevices/flipctl-slint", rev = "a734454954b853676b867f5a00dd3b39e4a39790", features = ["build"] }
 
 [profile.release]
 opt-level = "z"

@@ -16,7 +16,7 @@ publish = false
 # PulseAudio socket, both pure Rust. libbirriasdr is opened at run time
 # (src/birria.rs), so the binary links nothing the bundler refuses.
 [dependencies]
-flipctl-app = { path = "../../crates/flipctl-app", features = ["device"] }
+flipctl-app = { git = "https://github.com/flipperdevices/flipctl-slint", rev = "a734454954b853676b867f5a00dd3b39e4a39790", features = ["device"] }
 slint = { version = "1.17", default-features = false, features = ["compat-1-2", "backend-winit-wayland", "renderer-software", "std"] }
 libc = "0.2"
 crossbeam-channel = "0.5"
@@ -24,10 +24,10 @@ rustfft = "6.4"
 pulseaudio = { version = "0.3", default-features = false }
 
 [dev-dependencies]
-flipctl-app = { path = "../../crates/flipctl-app", features = ["render"] }
+flipctl-app = { git = "https://github.com/flipperdevices/flipctl-slint", rev = "a734454954b853676b867f5a00dd3b39e4a39790", features = ["render"] }
 
 [build-dependencies]
-flipctl-app = { path = "../../crates/flipctl-app", features = ["build"] }
+flipctl-app = { git = "https://github.com/flipperdevices/flipctl-slint", rev = "a734454954b853676b867f5a00dd3b39e4a39790", features = ["build"] }
 
 # Speed, not size: the spectrum is an FFT of up to 80 million samples a second.
 [profile.release]

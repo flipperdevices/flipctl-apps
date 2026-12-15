@@ -17,7 +17,7 @@ publish = false
 # pictures, which are JPEG: zune-jpeg decodes one straight to luma, which is the
 # grey the panel wants.
 [dependencies]
-flipctl-app = { path = "../../crates/flipctl-app", features = ["device"] }
+flipctl-app = { git = "https://github.com/flipperdevices/flipctl-slint", rev = "a734454954b853676b867f5a00dd3b39e4a39790", features = ["device"] }
 slint = { version = "1.17", default-features = false, features = ["compat-1-2", "backend-winit-wayland", "renderer-software", "std"] }
 libc = "0.2"
 serde_json = "1"
@@ -27,11 +27,11 @@ zune-jpeg = "0.5"
 # The panel's own renderer, for the tests: they draw the screen headlessly and read
 # the pixels back. Tests only, so an app built on the device never compiles it.
 [dev-dependencies]
-flipper-ui = { path = "../../crates/flipper-ui", default-features = false, features = ["slint"] }
+flipper-ui = { git = "https://github.com/flipperdevices/flipctl-slint", rev = "a734454954b853676b867f5a00dd3b39e4a39790", default-features = false, features = ["slint"] }
 png = "0.17"
 
 [build-dependencies]
-flipctl-app = { path = "../../crates/flipctl-app", features = ["build"] }
+flipctl-app = { git = "https://github.com/flipperdevices/flipctl-slint", rev = "a734454954b853676b867f5a00dd3b39e4a39790", features = ["build"] }
 
 [profile.release]
 opt-level = "z"

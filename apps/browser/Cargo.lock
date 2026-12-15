@@ -1174,6 +1174,7 @@ dependencies = [
 [[package]]
 name = "flipctl-app"
 version = "0.1.0"
+source = "git+https://github.com/flipperdevices/flipctl-slint?rev=a734454954b853676b867f5a00dd3b39e4a39790#a734454954b853676b867f5a00dd3b39e4a39790"
 dependencies = [
  "flipper-tokens",
  "flipper-ui",
@@ -1185,6 +1186,7 @@ dependencies = [
 [[package]]
 name = "flipper-tokens"
 version = "0.1.0"
+source = "git+https://github.com/flipperdevices/flipctl-slint?rev=a734454954b853676b867f5a00dd3b39e4a39790#a734454954b853676b867f5a00dd3b39e4a39790"
 dependencies = [
  "toml 0.8.23",
 ]
@@ -1192,6 +1194,7 @@ dependencies = [
 [[package]]
 name = "flipper-ui"
 version = "0.1.0"
+source = "git+https://github.com/flipperdevices/flipctl-slint?rev=a734454954b853676b867f5a00dd3b39e4a39790#a734454954b853676b867f5a00dd3b39e4a39790"
 dependencies = [
  "base64",
  "drm",
