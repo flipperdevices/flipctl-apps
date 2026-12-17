@@ -15,7 +15,7 @@ mod session;
 mod sound;
 mod video;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver};
 use std::time::Duration;
 
@@ -50,7 +50,7 @@ impl Recorder {
             let started = videos()
                 .and_then(|dir| std::fs::create_dir_all(&dir).map(|()| dir))
                 .map_err(|e| format!("No Videos folder: {e}"))
-                .and_then(|dir| Session::start(sound, dir.join(file_name())));
+                .and_then(|dir| Session::start(sound, unique_file_path(&dir, &file_name())));
             let _ = tx.send(started);
             flipctl_app::redraw();
         });
@@ -215,6 +215,20 @@ fn name_for(tm: &libc::tm) -> String {
     )
 }
 
+// This relies on screen recordings not running concurrently. If that changes,
+// update this to avoid a race between checking the path and creating the file.
+fn unique_file_path(dir: &Path, original_name: &str) -> PathBuf {
+    let mut path = dir.join(original_name);
+    let stem = Path::new(original_name).file_stem().unwrap();
+    let mut counter = 1;
+
+    while path.exists() {
+        path = dir.join(format!("{}-{}.mp4", stem.to_string_lossy(), counter));
+        counter += 1;
+    }
+    path
+}
+
 /// Which of [`SOUNDS`] a new recording starts with: the microphone, for a voice over
 /// what is shown.
 const DEFAULT_SOUND: Sound = Sound::Mic;
@@ -291,5 +305,15 @@ mod tests {
             .map(|(i, px)| format!("({}, {}) = {px}", i % stride, i / stride))
             .collect();
         assert!(offenders.is_empty(), "off-palette pixels: {offenders:?}");
+    }
+    #[test]
+    fn existing_recordings_are_not_overwritten() {
+        let dir = std::env::temp_dir().join(format!("recorder-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::File::create(dir.join("test.mp4")).unwrap();
+
+        assert_eq!(unique_file_path(&dir, "test.mp4"), dir.join("test-1.mp4"));
+
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
