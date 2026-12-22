@@ -15,7 +15,9 @@ mod session;
 mod sound;
 mod video;
 
-use std::path::PathBuf;
+use std::fs::{File, OpenOptions};
+use std::io::ErrorKind;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver};
 use std::time::Duration;
 
@@ -50,7 +52,7 @@ impl Recorder {
             let started = videos()
                 .and_then(|dir| std::fs::create_dir_all(&dir).map(|()| dir))
                 .map_err(|e| format!("No Videos folder: {e}"))
-                .and_then(|dir| Session::start(sound, dir.join(file_name())));
+                .and_then(|dir| Session::start(sound, dir, file_name()));
             let _ = tx.send(started);
             flipctl_app::redraw();
         });
@@ -215,6 +217,32 @@ fn name_for(tm: &libc::tm) -> String {
     )
 }
 
+/// `base` itself for `n` 0, otherwise `base` with `_n` before its extension.
+fn numbered_name(base: &str, n: u32) -> String {
+    if n == 0 {
+        return base.to_string();
+    }
+    match base.rsplit_once('.') {
+        Some((stem, ext)) => format!("{stem}_{n}.{ext}"),
+        None => format!("{base}_{n}"),
+    }
+}
+
+/// Creates a new file in `dir` for a recording called `base`, or the first free
+/// numbered name. Never replaces an existing file. Returns the path and the open
+/// file it created.
+fn create_recording(dir: &Path, base: &str) -> std::io::Result<(PathBuf, File)> {
+    let mut n = 0;
+    loop {
+        let path = dir.join(numbered_name(base, n));
+        match OpenOptions::new().write(true).create_new(true).open(&path) {
+            Ok(file) => return Ok((path, file)),
+            Err(e) if e.kind() == ErrorKind::AlreadyExists => n += 1,
+            Err(e) => return Err(e),
+        }
+    }
+}
+
 /// Which of [`SOUNDS`] a new recording starts with: the microphone, for a voice over
 /// what is shown.
 const DEFAULT_SOUND: Sound = Sound::Mic;
@@ -249,6 +277,58 @@ mod tests {
         (tm.tm_year, tm.tm_mon, tm.tm_mday) = (126, 10, 25);
         (tm.tm_hour, tm.tm_min, tm.tm_sec) = (15, 59, 10);
         assert_eq!(name_for(&tm), "Screen_2026-11-25_15-59-10.mp4");
+    }
+
+    #[test]
+    fn a_taken_name_gets_a_numbered_suffix() {
+        let base = "Screen_2026-10-25_01-30-00.mp4";
+        assert_eq!(numbered_name(base, 0), base);
+        assert_eq!(numbered_name(base, 1), "Screen_2026-10-25_01-30-00_1.mp4");
+        assert_eq!(numbered_name(base, 12), "Screen_2026-10-25_01-30-00_12.mp4");
+    }
+
+    fn scratch(name: &str) -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("screen-recorder-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn two_recordings_at_the_same_second_do_not_replace_each_other() {
+        use std::io::Write;
+
+        let dir = scratch("same-second");
+        let base = "Screen_2026-10-25_01-30-00.mp4";
+        let (first, mut file) = create_recording(&dir, base).unwrap();
+        file.write_all(b"first").unwrap();
+        drop(file);
+        let (second, mut file) = create_recording(&dir, base).unwrap();
+        file.write_all(b"second").unwrap();
+        drop(file);
+        assert_eq!(first.file_name().unwrap(), base);
+        assert_eq!(second.file_name().unwrap(), "Screen_2026-10-25_01-30-00_1.mp4");
+        assert_eq!(std::fs::read(&first).unwrap(), b"first");
+        assert_eq!(std::fs::read(&second).unwrap(), b"second");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_failed_recording_removes_only_its_own_file() {
+        use std::io::Write;
+
+        let dir = scratch("cleanup");
+        let base = "Screen_2026-10-25_01-30-00.mp4";
+        let (first, mut file) = create_recording(&dir, base).unwrap();
+        file.write_all(b"keep").unwrap();
+        drop(file);
+        let (own, _file) = create_recording(&dir, base).unwrap();
+        assert_ne!(first, own);
+        session::discard(&own);
+        assert!(!own.exists());
+        assert_eq!(std::fs::read(&first).unwrap(), b"keep");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
