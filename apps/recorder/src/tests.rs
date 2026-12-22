@@ -215,7 +215,7 @@ fn deleting_asks_first_and_cancel_is_the_default() {
     state.key(Key::Down);
     state.key(Key::Ok);
     assert_eq!(state.files.iter().map(|t| t.name.as_str()).collect::<Vec<_>>(), ["F1-REC-001.wav"]);
-    assert_eq!(state.next, "F1-REC-002", "the highest number is free again");
+    assert_eq!(state.next, "F1-REC-003", "the deleted number is not reused");
 }
 
 /// A recording that cannot be removed stays listed and says so.
