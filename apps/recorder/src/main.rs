@@ -230,7 +230,7 @@ impl Recorder {
             return;
         }
         let format = FORMATS[self.format];
-        let name = files::next_name(&self.dir);
+        let name = files::allocate_name(&self.dir);
         let path = capture::path(&self.dir, &name, format);
         if let Err(e) = capture.start(&path, format) {
             let what = if e.kind() == std::io::ErrorKind::NotFound { "Encoder not installed" } else { "Could not write the file" };
