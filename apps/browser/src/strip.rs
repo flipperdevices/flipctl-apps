@@ -28,6 +28,11 @@ pub const HEIGHT: i32 = RULE_Y + 1;
 const TABS_X: i32 = 2;
 const TAB_MAX_W: i32 = 100;
 const PLUS_W: i32 = 14;
+/// The narrowest a tab gets: a few letters beside the close cross. Past this the
+/// row scrolls instead of shrinking the tabs further.
+const TAB_MIN_W: i32 = 36;
+/// The room the tabs and the new-tab button share.
+const TAB_ROOM: i32 = PANEL_W as i32 - TABS_X - PLUS_W - 2;
 /// Text inside a tab, and the room its close cross takes at the right.
 const TAB_PAD_X: i32 = 5;
 const CLOSE_W: i32 = 9;
@@ -152,17 +157,42 @@ impl Hit {
     }
 }
 
-fn tab_w(n: usize) -> i32 {
-    let room = PANEL_W as i32 - TABS_X - PLUS_W - 2;
-    (room / n.max(1) as i32).min(TAB_MAX_W)
+/// The width of one tab and the window of tabs shown when the row does not fit.
+/// Every tab has the same width, `TAB_MIN_W` at the smallest, so the active tab's
+/// close cross always has room of its own. `shown` whole tabs start at `first`;
+/// the rest are off the row until the window scrolls to them.
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+struct Layout {
+    w: i32,
+    first: usize,
+    shown: usize,
 }
 
-/// Everything the highlight can be on, left to right and top to bottom.
-pub fn hits(tabs: usize, active: usize) -> Vec<Hit> {
-    let w = tab_w(tabs);
+fn layout(n: usize, anchor: usize) -> Layout {
+    let n = n.max(1);
+    let w = (TAB_ROOM / n as i32).clamp(TAB_MIN_W, TAB_MAX_W);
+    if n as i32 * w <= TAB_ROOM {
+        return Layout { w, first: 0, shown: n };
+    }
+    let shown = (TAB_ROOM / w).max(1) as usize;
+    let anchor = anchor.min(n - 1);
+    let first = anchor.saturating_sub(shown / 2).min(n - shown);
+    Layout { w, first, shown }
+}
+
+fn visible(i: usize, l: Layout) -> bool {
+    i >= l.first && i < l.first + l.shown
+}
+
+fn tab_x(i: usize, l: Layout) -> i32 {
+    TABS_X + (i as i32 - l.first as i32) * l.w
+}
+
+fn hits_in(tabs: usize, active: usize, l: Layout) -> Vec<Hit> {
+    let w = l.w;
     let mut out = Vec::new();
-    for i in 0..tabs {
-        let x = TABS_X + i as i32 * w;
+    for i in l.first..(l.first + l.shown).min(tabs) {
+        let x = tab_x(i, l);
         if i == active {
             out.push(Hit { item: Item::Tab(i), x, y: TAB_Y, w: w - CLOSE_W, h: TAB_H });
             out.push(Hit {
@@ -178,7 +208,7 @@ pub fn hits(tabs: usize, active: usize) -> Vec<Hit> {
     }
     out.push(Hit {
         item: Item::NewTab,
-        x: TABS_X + tabs as i32 * w,
+        x: TABS_X + (tabs as i32 * w).min(TAB_ROOM),
         y: TAB_Y,
         w: PLUS_W,
         h: TAB_H,
@@ -193,19 +223,43 @@ pub fn hits(tabs: usize, active: usize) -> Vec<Hit> {
     out
 }
 
+/// Every item of the tab row in order, including tabs outside the visible window,
+/// so the arrows can reach them and the row scrolls to follow the highlight.
+fn tab_row(tabs: usize, active: usize) -> Vec<Item> {
+    let mut row = Vec::with_capacity(tabs + 2);
+    for i in 0..tabs {
+        row.push(Item::Tab(i));
+        if i == active {
+            row.push(Item::Close(i));
+        }
+    }
+    row.push(Item::NewTab);
+    row
+}
+
 /// Where the arrows take the highlight from `from`: along its row, or to whichever
 /// item of the other row is nearest it. `None` is down off the bottom row, which is
 /// back onto the page below; the strip itself stays where it is.
 pub fn step(tabs: usize, active: usize, from: Item, dir: (i32, i32)) -> Option<Item> {
-    let hits = hits(tabs, active);
+    let anchor = match from {
+        Item::Tab(i) | Item::Close(i) if i < tabs => i,
+        _ => active,
+    };
+    let hits = hits_in(tabs, active, layout(tabs, anchor));
     let Some(here) = hits.iter().find(|h| h.item == from).copied() else {
         return Some(Item::Address);
     };
-    let row: Vec<&Hit> = hits.iter().filter(|h| h.y == here.y).collect();
-    let i = row.iter().position(|h| h.item == from).unwrap_or(0);
     match dir {
-        (-1, 0) => Some(row[i.saturating_sub(1)].item),
-        (1, 0) => Some(row[(i + 1).min(row.len() - 1)].item),
+        (-1, 0) | (1, 0) => {
+            let row: Vec<Item> = if here.y == TAB_Y {
+                tab_row(tabs, active)
+            } else {
+                hits.iter().filter(|h| h.y == here.y).map(|h| h.item).collect()
+            };
+            let i = row.iter().position(|item| *item == from)?;
+            let next = if dir.0 < 0 { i.saturating_sub(1) } else { (i + 1).min(row.len() - 1) };
+            Some(row[next])
+        }
         (0, dy) => {
             let y = if dy < 0 { TAB_Y } else { ADDR_Y + 1 };
             if dy > 0 && here.y != TAB_Y {
@@ -268,15 +322,23 @@ pub fn view(
     mobile: bool,
     hot: Option<Item>,
 ) -> StripView {
-    let hits = hits(tabs.len(), active);
-    let w = tab_w(tabs.len());
+    // Keep the tab the highlight is on in view, or the active tab when the
+    // highlight is in the address row.
+    let anchor = match hot {
+        Some(Item::Tab(i) | Item::Close(i)) if i < tabs.len() => i,
+        _ => active,
+    };
+    let l = layout(tabs.len(), anchor);
+    let hits = hits_in(tabs.len(), active, l);
+    let w = l.w;
     let mut marks = Vec::new();
 
     let views = tabs
         .iter()
         .enumerate()
+        .filter(|(i, _)| visible(*i, l))
         .map(|(i, tab)| {
-            let x = TABS_X + i as i32 * w;
+            let x = tab_x(i, l);
             let room = w - 2 * TAB_PAD_X - if i == active { CLOSE_W } else { 0 };
             TabView {
                 x,
@@ -290,9 +352,9 @@ pub fn view(
 
     // A rule between two tabs neither of which is the white one, as Chromium
     // separates the tabs behind the active one.
-    for i in 1..tabs.len() {
+    for i in (l.first + 1)..(l.first + l.shown).min(tabs.len()) {
         if i != active && i - 1 != active {
-            let x = TABS_X + i as i32 * w;
+            let x = tab_x(i, l);
             marks.push(Mark { x, y: TAB_Y + 3, w: 1, h: TAB_H - 6, black: true });
         }
     }
@@ -338,6 +400,10 @@ pub fn view(
 mod tests {
     use super::*;
 
+    fn hits(tabs: usize, active: usize) -> Vec<Hit> {
+        hits_in(tabs, active, layout(tabs, active))
+    }
+
     #[test]
     fn everything_fits_across_the_panel() {
         for n in 1..=6 {
@@ -366,6 +432,71 @@ mod tests {
         assert_eq!(step(3, 1, Item::Address, (0, 1)), None, "Down off the address is the page");
         // A tab that went away leaves the highlight somewhere that exists.
         assert_eq!(step(1, 0, Item::Tab(5), (1, 0)), Some(Item::Address));
+    }
+
+    #[test]
+    fn every_tab_hit_stays_positive_and_disjoint_with_many_tabs() {
+        for n in [1, 2, 10, 23, 24, 27, 50] {
+            for active in 0..n {
+                let hits = hits(n, active);
+                for (i, a) in hits.iter().enumerate() {
+                    assert!(
+                        a.w > 0 && a.h > 0,
+                        "{n} tabs, active {active}: {:?} is not positive",
+                        a.item
+                    );
+                    for b in &hits[i + 1..] {
+                        let overlap = a.x < b.x + b.w
+                            && b.x < a.x + a.w
+                            && a.y < b.y + b.h
+                            && b.y < a.y + a.h;
+                        assert!(
+                            !overlap,
+                            "{n} tabs, active {active}: {:?} and {:?} overlap",
+                            a.item, b.item
+                        );
+                    }
+                }
+                let l = layout(n, active);
+                assert!(l.w >= TAB_MIN_W, "{n} tabs shrink to {}", l.w);
+                assert!(l.w - 2 * TAB_PAD_X - CLOSE_W > 0, "no room for the title");
+                let tab = hits.iter().find(|h| h.item == Item::Tab(active)).unwrap();
+                let close = hits.iter().find(|h| h.item == Item::Close(active)).unwrap();
+                assert!(tab.x >= TABS_X, "active tab {n}/{active} is off the left edge");
+                assert!(
+                    close.x + close.w <= TABS_X + TAB_ROOM,
+                    "active tab {n}/{active} is off the right edge"
+                );
+                assert_eq!(tab.x + tab.w, close.x, "active tab and its cross meet");
+                let new_tab = hits.iter().find(|h| h.item == Item::NewTab).unwrap();
+                assert!(new_tab.x >= TABS_X && new_tab.x + new_tab.w <= PANEL_W as i32 - 2);
+            }
+        }
+    }
+
+    #[test]
+    fn a_long_row_scrolls_to_the_highlighted_tab() {
+        let tabs: Vec<Tab<'_>> = (0..30).map(|_| Tab { title: "Tab" }).collect();
+        let v = view(&tabs, 29, "", true, Some(Item::Tab(29)));
+        assert_eq!(v.tabs.len(), 6, "only one window of tabs is drawn");
+        let last = v.tabs.last().unwrap();
+        assert!(last.active, "the highlighted tab is hidden");
+        assert!(last.x >= TABS_X, "highlighted tab starts at {}", last.x);
+        assert!(last.x + last.w <= TABS_X + TAB_ROOM, "highlighted tab runs off the row");
+        for (i, tab) in v.tabs.iter().enumerate() {
+            assert!(tab.w >= TAB_MIN_W, "tab {i} is {} wide", tab.w);
+            assert!(tab.x >= TABS_X && tab.x + tab.w <= TABS_X + TAB_ROOM);
+            if i > 0 {
+                assert_eq!(v.tabs[i - 1].x + v.tabs[i - 1].w, tab.x, "tab {i} overlaps");
+            }
+        }
+        let moved = view(&tabs, 29, "", true, Some(Item::Tab(0)));
+        assert!(moved.tabs.iter().any(|t| t.hot && t.x == TABS_X), "the row did not scroll back");
+        assert_eq!(
+            step(30, 0, Item::Tab(29), (-1, 0)),
+            Some(Item::Tab(28)),
+            "the arrows reach tabs outside the window"
+        );
     }
 
     #[test]
