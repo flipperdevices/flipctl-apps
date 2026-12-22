@@ -33,17 +33,33 @@ local function escape(s)
 end
 
 local function load_list(path)
-    local fd = io.open(path, "r")
+    local fd = io.open(path, "rb")
     if not fd then
         return
     end
-    for line in fd:lines() do
-        if line ~= "" then
-            files[#files + 1] = line
-            labels[#labels + 1] = basename(line)
+    local data = fd:read("*a")
+    fd:close()
+    if not data then
+        return
+    end
+    -- NUL-terminated paths as AppRun writes them; the last record may have no
+    -- trailing NUL. Labels replace line breaks, paths are kept as they are.
+    local pos = 1
+    while pos <= #data do
+        local stop = data:find("\0", pos, true)
+        local item
+        if stop then
+            item = data:sub(pos, stop - 1)
+            pos = stop + 1
+        else
+            item = data:sub(pos)
+            pos = #data + 1
+        end
+        if item ~= "" then
+            files[#files + 1] = item
+            labels[#labels + 1] = (basename(item):gsub("[\r\n]+", " "))
         end
     end
-    fd:close()
 end
 
 local function draw()

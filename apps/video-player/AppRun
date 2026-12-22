@@ -16,11 +16,15 @@ LIST=$PWD/playlist
 # Bounded on purpose: a full card would otherwise make the app look hung while find
 # walked it. Dotted directories are skipped, which keeps caches and the app's own
 # working directories out of the list.
+#
+# The list format is NUL-terminated absolute paths, written and read as bytes.
+# A path can contain a line feed, a carriage return or a tab, so nothing splits
+# on lines. browser.lua reads the same format; change both together.
 find "$ROOT" -maxdepth 4 -name '.*' -prune -o -type f \
     \( -iname '*.mp4' -o -iname '*.mkv' -o -iname '*.webm' -o -iname '*.avi' \
     -o -iname '*.mov' -o -iname '*.m4v' -o -iname '*.mpg' -o -iname '*.mpeg' \
     -o -iname '*.ogv' -o -iname '*.ts' -o -iname '*.wmv' -o -iname '*.flv' \) \
-    -print 2>/dev/null | sort | head -n 500 >"$LIST"
+    -print0 2>/dev/null | sort -z | head -z -n 500 >"$LIST"
 
 # --idle keeps the window open with no file loaded, which is what makes a list
 # possible at all. Unifont for the OSD, because a filename is not always Latin and a
