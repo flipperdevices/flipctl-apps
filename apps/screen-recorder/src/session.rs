@@ -13,6 +13,7 @@
 //! the next frame is cut out of both the picture and the sound.
 
 use std::collections::VecDeque;
+use std::fs::File;
 use std::io::{BufRead, BufReader, Write};
 use std::net::Shutdown;
 use std::os::unix::net::UnixStream;
@@ -54,9 +55,10 @@ pub struct Session {
 }
 
 impl Session {
-    /// Start recording into `path`, with `sound` alongside. Blocks while the sound
-    /// server and flipctl answer, so call it off the drawing thread.
-    pub fn start(sound: Sound, path: PathBuf) -> Result<Self, String> {
+    /// Start recording into a new file in `dir` named from `base` with `sound`
+    /// alongside. Blocks while the sound server and flipctl answer, so call it off
+    /// the drawing thread.
+    pub fn start(sound: Sound, dir: PathBuf, base: String) -> Result<Self, String> {
         let (events, received) = mpsc::channel();
         let captures = sound
             .sources()
@@ -79,20 +81,23 @@ impl Session {
                 }
             })
             .map_err(|e| e.to_string())?;
+        let (path, file) =
+            crate::create_recording(&dir, &base).map_err(|e| format!("No Videos file: {e}"))?;
+        let cleanup = path.clone();
         let (tell, done) = mpsc::channel();
         let recorded = Arc::new(AtomicU64::new(0));
         let counting = Arc::clone(&recorded);
-        std::thread::Builder::new()
-            .name("encode".into())
-            .spawn(move || {
-                let outcome = encode(&received, captures, sound, &path, &counting);
-                if outcome.is_err() {
-                    let _ = std::fs::remove_file(&path);
-                }
-                let _ = tell.send(outcome.map(|()| path));
-                flipctl_app::redraw();
-            })
-            .map_err(|e| e.to_string())?;
+        if let Err(e) = std::thread::Builder::new().name("encode".into()).spawn(move || {
+            let outcome = encode(&received, captures, sound, file, &counting);
+            if outcome.is_err() {
+                discard(&path);
+            }
+            let _ = tell.send(outcome.map(|()| path));
+            flipctl_app::redraw();
+        }) {
+            discard(&cleanup);
+            return Err(e.to_string());
+        }
         Ok(Self { socket, done, recorded })
     }
 
@@ -266,12 +271,18 @@ fn clip(pcm: &[i16], at_us: u64, from: u64, until: Option<u64>, channels: u16) -
     &pcm[first * c..last * c]
 }
 
+/// Removes a failed recording's file. Called only with the path this session
+/// claimed itself, so an existing recording is never touched.
+pub(crate) fn discard(path: &Path) {
+    let _ = std::fs::remove_file(path);
+}
+
 /// The encoding thread: events until the end, then the file finished.
 fn encode(
     events: &Receiver<Event>,
     captures: Vec<Capture>,
     sound: Sound,
-    path: &Path,
+    file: File,
     recorded: &AtomicU64,
 ) -> Result<(), String> {
     let io = |e: std::io::Error| e.to_string();
@@ -283,6 +294,7 @@ fn encode(
     let mut mixer = Mixer::default();
     let mut end_us = None;
     let mut big = Vec::new();
+    let mut file = Some(file);
 
     for event in events {
         match event {
@@ -297,7 +309,8 @@ fn encode(
                 if out.is_none() {
                     let (w, h) = (record.width * SCALE as u16, record.height * SCALE as u16);
                     let video = Video::new(w, h)?;
-                    let mp4 = Mp4::create(path, w, h, spec).map_err(io)?;
+                    let Some(file) = file.take() else { continue };
+                    let mp4 = Mp4::create(file, w, h, spec).map_err(io)?;
                     let t0 = record.at_us;
                     let clock = Clock { t0, cut: 0, held_at: None, sound_from: t0 };
                     out = Some((mp4, video, clock));
@@ -448,6 +461,7 @@ mod tests {
     #[test]
     fn a_recording_is_a_file_ffmpeg_reads() {
         let path = PathBuf::from("target/session-test.mp4");
+        let file = File::create(&path).unwrap();
         let (tx, rx) = mpsc::channel();
         let t0 = 10_000_000u64;
         // Sound from 100 ms before the first frame, in 20 ms chunks.
@@ -459,7 +473,7 @@ mod tests {
             }
         }
         tx.send(Event::End { at_us: t0 + 3_000_000 }).unwrap();
-        encode(&rx, Vec::new(), Sound::System, &path, &AtomicU64::new(0)).unwrap();
+        encode(&rx, Vec::new(), Sound::System, file, &AtomicU64::new(0)).unwrap();
         let Some(said) = durations(&path) else { return };
         assert_eq!(said.iter().map(|(c, _)| c.as_str()).collect::<Vec<_>>(), ["h264", "mp3"]);
         for (codec, d) in said {
@@ -472,6 +486,7 @@ mod tests {
     #[test]
     fn the_time_the_app_is_in_front_is_cut_out() {
         let path = PathBuf::from("target/session-held.mp4");
+        let file = File::create(&path).unwrap();
         let (tx, rx) = mpsc::channel();
         let t0 = 10_000_000u64;
         let recorded = AtomicU64::new(0);
@@ -495,7 +510,7 @@ mod tests {
         }))
         .unwrap();
         tx.send(Event::End { at_us: t0 + 6_000_000 }).unwrap();
-        encode(&rx, Vec::new(), Sound::System, &path, &recorded).unwrap();
+        encode(&rx, Vec::new(), Sound::System, file, &recorded).unwrap();
         // Frames from 20 ms to 1 s, and from 3.04 s to 5.01 s, less the 2 s between.
         let movie = Duration::from_micros(recorded.load(Ordering::Relaxed)).as_secs_f64();
         assert!((2.9..=3.1).contains(&movie), "{movie}");

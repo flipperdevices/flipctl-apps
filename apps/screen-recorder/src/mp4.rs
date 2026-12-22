@@ -11,7 +11,6 @@
 
 use std::fs::File;
 use std::io::{self, BufWriter, Seek, SeekFrom, Write};
-use std::path::Path;
 
 /// Ticks per second on the video track, the usual one for video.
 pub const VIDEO_SCALE: u32 = 90_000;
@@ -54,8 +53,8 @@ pub struct Mp4 {
 }
 
 impl Mp4 {
-    pub fn create(path: &Path, width: u16, height: u16, sound: Option<Sound>) -> io::Result<Self> {
-        let mut file = BufWriter::new(File::create(path)?);
+    pub fn create(file: File, width: u16, height: u16, sound: Option<Sound>) -> io::Result<Self> {
+        let mut file = BufWriter::new(file);
         let mut head = Vec::new();
         bx(&mut head, b"ftyp", |o| {
             o.extend_from_slice(b"isom");
