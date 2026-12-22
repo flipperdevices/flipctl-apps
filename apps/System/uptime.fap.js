@@ -13,9 +13,10 @@
 // widget library through the `flipctl` module that runtime carries, so no token and
 // no geometry is repeated here.
 //
-// Everything on screen comes from two files in procfs and nothing else, read once a
-// second: /proc/uptime for how long and how much of it was idle, and /proc/loadavg
-// for the load and the process counts.
+// Everything on screen comes from three files in procfs and nothing else, read once a
+// second: /proc/uptime for how long and how much of it was idle, /proc/loadavg for
+// the load and the process counts, and /proc/stat for the CPU time counters the busy
+// gauge differences between two readings.
 
 "use strict";
 
@@ -72,13 +73,52 @@ function loadavg() {
     };
 }
 
+// The aggregate CPU line from /proc/stat: user, nice, system, idle, iowait, irq,
+// softirq, steal. Guest time is already counted in user and nice, so it is left out.
+// Returns the idle total (idle plus iowait) and the total across all fields, or null
+// when the line is missing or unreadable.
+function cpuTimes(stat) {
+    const line = stat.split("\n").find((row) => row.startsWith("cpu "));
+    if (!line) {
+        return null;
+    }
+    const fields = line.trim().split(/\s+/).slice(1, 9).map(Number);
+    if (fields.length < 4 || fields.some((value) => !Number.isFinite(value))) {
+        return null;
+    }
+    const idle = fields[3] + (fields[4] || 0);
+    const total = fields.reduce((sum, value) => sum + value, 0);
+    return { idle, total };
+}
+
+// Share of CPU time that was not idle between two readings of /proc/stat, 0 to 100.
+// Null until there are two readings to difference.
+function busyPercent(previous, current) {
+    if (!previous || !current) {
+        return null;
+    }
+    const total = current.total - previous.total;
+    const idle = current.idle - previous.idle;
+    if (total <= 0) {
+        return null;
+    }
+    const busy = Math.round((1 - idle / total) * 100);
+    return Math.max(0, Math.min(100, busy));
+}
+
+let lastCpu = null;
+
 function rows() {
     const { up, idle } = uptime();
     const load = loadavg();
-    // Load is a count of runnable processes, so a machine is fully committed when it
-    // matches the core count. Shown as a share of that, clamped, because a load above
-    // the core count says "oversubscribed" and a bar cannot say more than full.
-    const busy = Math.min(100, Math.round((load.one / CORES) * 100));
+    // Real CPU utilization from the change in /proc/stat since the previous draw.
+    // Load average counts tasks in uninterruptible sleep and trails behind short
+    // spikes, so it is not a utilization figure.
+    const cpu = cpuTimes(reading("/proc/stat"));
+    const busy = busyPercent(lastCpu, cpu);
+    if (cpu) {
+        lastCpu = cpu;
+    }
     const wasIdle = up > 0 ? Math.round((idle / (up * CORES)) * 100) : 0;
     const booted = new Date(Date.now() - up * 1000);
     const clock = booted.toTimeString().slice(0, 5);
@@ -92,7 +132,7 @@ function rows() {
         flipctl.pair("5m / 15m", `${load.five.toFixed(2)} ${load.fifteen.toFixed(2)}`, true),
         flipctl.pair("Processes", `${load.running} of ${load.total}`, true),
         flipctl.pair("Idle", `${wasIdle}%`, true),
-        flipctl.gauge(`Busy of ${CORES}`, `${busy}%`, busy),
+        flipctl.gauge(`Busy of ${CORES}`, busy === null ? "" : `${busy}%`, busy === null ? 0 : busy),
     ];
 }
 
@@ -101,4 +141,8 @@ function main() {
     flipctl.detail({ rows, buttons: ["Close", "", "", "", ""], fitGauges: true }).run({ every: 1 });
 }
 
-main();
+if (require.main === module) {
+    main();
+}
+
+module.exports = { cpuTimes, busyPercent, rows };
