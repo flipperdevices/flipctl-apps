@@ -87,26 +87,50 @@ def zones() -> list[tuple[str, int]]:
     return out
 
 
-def hwmon_only(known: set[str]) -> list[tuple[str, int]]:
+def mirrored(values: list[int], zone_value: int | None) -> int | None:
+    """Index of the hwmon reading a thermal zone mirrors, or None.
+
+    A zone's name matching a hwmon chip only says the chip also registers a zone.
+    The zone reflects one of the chip's readings, not all of them, so only the
+    channel holding the same value is hidden. A zone without a valid value
+    mirrors nothing.
+    """
+    if zone_value is None:
+        return None
+    try:
+        return values.index(zone_value)
+    except ValueError:
+        return None
+
+
+def hwmon_only(zones_by_name: dict[str, int]) -> list[tuple[str, int]]:
     """hwmon sensors that no thermal zone already covers.
 
     A zone's type spells itself with hyphens and its hwmon device with
-    underscores, so the chip is matched with that flattened. The whole chip is
-    skipped rather than each reading: the fuel gauge registers a zone and a hwmon
-    whose only label is "temp", and matching on the label would show the pack
-    twice under a name that says nothing.
+    underscores, so the chip is matched with that flattened. A matching name
+    drops only the channel whose value the zone mirrors; the chip can carry
+    other readings that no zone reports. The fuel gauge registers a zone and a
+    hwmon whose only label is "temp", and matching on the label would show the
+    pack twice under a name that says nothing, so the mirrored channel still
+    goes.
     """
     out = []
     if not HWMON.is_dir():
         return out
     for chip in sorted(HWMON.glob("hwmon*"), key=lambda p: index(p, "hwmon")):
         chip_name = read(chip / "name")
-        if not chip_name or chip_name.replace("_", "-") in known:
+        if not chip_name:
             continue
         inputs = sorted(chip.glob("temp*_input"))
+        readings = []
         for path in inputs:
             value = milli(path)
-            if value is None:
+            if value is not None:
+                readings.append((path, value))
+        zone_value = zones_by_name.get(chip_name.replace("_", "-"))
+        hidden = mirrored([value for _, value in readings], zone_value)
+        for position, (path, value) in enumerate(readings):
+            if position == hidden:
                 continue
             # One sensor is just the chip. Several have to be told apart, and a
             # label only helps when it says more than "temp".
@@ -120,7 +144,7 @@ def hwmon_only(known: set[str]) -> list[tuple[str, int]]:
 
 def sensors() -> list[tuple[str, int]]:
     found = zones()
-    known = {name.replace("_", "-") for name, _ in found}
+    known = {name.replace("_", "-"): value for name, value in found}
     return found + hwmon_only(known)
 
 
