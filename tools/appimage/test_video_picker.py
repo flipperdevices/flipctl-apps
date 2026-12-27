@@ -59,6 +59,19 @@ class VideoPicker(unittest.TestCase):
             for year in (2025, 2026) for n in ("01", "02")
         ])
 
+    def test_episode_numbers_survive_shortening(self):
+        self.check_rows([
+            (f"The Great British Bake Off S12E{n} 1080p.mkv",
+             f".. British Bake Off S12E{n} 1080p.mkv")
+            for n in ("01", "02", "05")
+        ])
+
+        self.check_rows([
+            (f"Some.Long.Show.Name.2024.S01E{n}.1080p.WEB.x264.mkv",
+             f"..ame.2024.S01E{n}.1080p.WEB.x264.mkv")
+            for n in ("01", "02")
+        ])
+
     def test_shortened_collisions_and_unicode(self):
         album = "旅行" * 12
         self.check_rows([

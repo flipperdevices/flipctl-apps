@@ -58,7 +58,7 @@ local function take(text, room, from_end)
     return from_end and "" or text
 end
 
-local function fit_label(label, room)
+local function fit_label(label, room, prefer_tail)
     if width(label) <= room then return label end
     local dir, name = label:match("^(.*)/([^/]+)$")
     dir, name = dir or "", name or label
@@ -76,6 +76,8 @@ local function fit_label(label, room)
         room = room - width(folder)
     end
     if width(name) > room then
+        -- If the middle cut hid an episode number, show the end instead.
+        if prefer_tail then return folder .. ".." .. take(name, room - 2, true) end
         -- The last few characters usually hold the take number and extension.
         local tail = take(name, 8, true)
         local head = take(name, room - 2 - width(tail))
@@ -122,6 +124,12 @@ local function distinguish_labels()
     labels = {}
     for i, label in ipairs(full) do
         labels[i] = fit_label(label, ROW_CELLS)
+    end
+    local initial = label_counts()
+    for i, label in ipairs(labels) do
+        if initial[label] > 1 then
+            labels[i] = fit_label(full[i], ROW_CELLS, true)
+        end
     end
     repeat
         local counts = label_counts()
