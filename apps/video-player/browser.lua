@@ -33,21 +33,76 @@ local function escape(s)
     return s:gsub("\\", "\\\226\129\160"):gsub("{", "\\{"):gsub("}", "\\}")
 end
 
+-- At size 13 Unifont fits 36 narrow cells after the cursor, with a little
+-- room to spare. Allow a full-width glyph for non-ASCII. mpv can use Lua 5.2,
+-- so step over UTF-8 continuation bytes without relying on the utf8 library.
+local ROW_CELLS = 36
+
+local function width(text)
+    local cells = 0
+    for c in text:gmatch("[^\128-\191]") do
+        cells = cells + (c:byte() < 128 and 1 or 2)
+    end
+    return cells
+end
+
+-- Keep a prefix or suffix without cutting through a UTF-8 character.
+local function take(text, room, from_end)
+    local used = 0
+    local keep = from_end and width(text) - room or room
+    for pos, c in text:gmatch("()([^\128-\191])") do
+        if from_end and used >= keep then return text:sub(pos) end
+        used = used + (c:byte() < 128 and 1 or 2)
+        if not from_end and used > keep then return text:sub(1, pos - 1) end
+    end
+    return from_end and "" or text
+end
+
+local function fit_label(label, room)
+    if width(label) <= room then return label end
+    local dir, name = label:match("^(.*)/([^/]+)$")
+    dir, name = dir or "", name or label
+    local folder = ""
+    if dir ~= "" then
+        -- Leave the name intact when possible. Keep at least a short hint
+        -- even when the filename itself is too long.
+        local budget = math.max(8, room - width(name) - 1)
+        if width(dir) > budget then
+            local tail = take(dir, budget - 2, true)
+            local words = tail:match("^.-%s+(.+)$")
+            dir = ".." .. (words and width(words) >= 6 and words or tail)
+        end
+        folder = dir .. "/"
+        room = room - width(folder)
+    end
+    if width(name) > room then
+        -- The last few characters usually hold the take number and extension.
+        local tail = take(name, 8, true)
+        local head = take(name, room - 2 - width(tail))
+        name = head .. ".." .. tail
+    end
+    return folder .. name
+end
+
+local function label_counts()
+    local counts = {}
+    for _, label in ipairs(labels) do
+        counts[label] = (counts[label] or 0) + 1
+    end
+    return counts
+end
+
 -- Grow matching labels by one folder at a time. Keep the playlist itself
 -- intact: only the text on the panel needs to change.
 local function distinguish_labels()
-    local dirs, hints = {}, {}
+    local dirs = {}
     local root = (os.getenv("VIDEO_ROOT") or ""):gsub("/+$", "")
     for i, path in ipairs(files) do
-        dirs[i] = path:match("^(.*)/") or ""
+        dirs[i] = (path:match("^(.*)/") or ""):gsub("/+$", "")
     end
 
-    local counts
     repeat
-        counts = {}
-        for _, label in ipairs(labels) do
-            counts[label] = (counts[label] or 0) + 1
-        end
+        local counts = label_counts()
         local changed = false
         for i, label in ipairs(labels) do
             if counts[label] > 1 and dirs[i] then
@@ -55,19 +110,31 @@ local function distinguish_labels()
                 local parent = dir == root and "." or basename(dir)
                 dirs[i] = dir ~= root and dir:match("^(.*)/") or nil
                 labels[i] = parent:gsub("[\r\n]+", " ") .. "/" .. label
-                hints[i] = (hints[i] or 0) + #parent + 1
                 changed = true
             end
         end
     until not changed
 
-    -- A long shared prefix can push the difference off the right edge.
-    -- Allow 32 bytes for the folder hint in the roughly 38-cell row.
-    for i, bytes in pairs(hints) do
-        if bytes > 32 or counts[labels[i]] > 1 then
-            labels[i] = i .. ": " .. labels[i]
-        end
+    -- Shortening can hide the only difference. Number collisions, allowing
+    -- for the prefix in the same budget. A real name can start with "1: "
+    -- too, so check again whenever a prefix was added.
+    local full, numbered = labels, {}
+    labels = {}
+    for i, label in ipairs(full) do
+        labels[i] = fit_label(label, ROW_CELLS)
     end
+    repeat
+        local counts = label_counts()
+        local changed = false
+        for i, label in ipairs(labels) do
+            if counts[label] > 1 and not numbered[i] then
+                local prefix = i .. ": "
+                labels[i] = prefix .. fit_label(full[i], ROW_CELLS - #prefix)
+                numbered[i] = true
+                changed = true
+            end
+        end
+    until not changed
 end
 
 local function load_list(path)

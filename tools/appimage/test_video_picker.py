@@ -41,16 +41,33 @@ end
 class VideoPicker(unittest.TestCase):
     def test_labels_and_playback(self):
         long = "a" * 45
-        cases = [
+        self.check_rows([
             (r"Back\N/clip.mp4", "Back\\\u2060N/clip.mp4"),
             ("backup/clip.mp4", "backup/clip.mp4"),
             ("clip.mp4", "./clip.mp4"),
             ("east/trip/clip.mp4", "east/trip/clip.mp4"),
             ("unique.mp4", "unique.mp4"),
             ("west/trip/clip.mp4", "west/trip/clip.mp4"),
-            ("x/" + long + "1/movie.mp4", "7: " + long + "1/movie.mp4"),
-            ("y/" + long + "2/movie.mp4", "8: " + long + "2/movie.mp4"),
-        ]
+            ("x/" + long + "1/movie.mp4", ".." + "a" * 23 + "1/movie.mp4"),
+            ("y/" + long + "2/movie.mp4", ".." + "a" * 23 + "2/movie.mp4"),
+        ])
+
+    def test_folder_hints_leave_room_for_the_filename(self):
+        self.check_rows([
+            (f"Family Holiday December {year}/Christmas-{n}.mp4",
+             f"..December {year}/Christmas-{n}.mp4")
+            for year in (2025, 2026) for n in ("01", "02")
+        ])
+
+    def test_shortened_collisions_and_unicode(self):
+        album = "旅行" * 12
+        self.check_rows([
+            ("A " + album + "/clip.mp4", "1: .." + "行" + "旅行" * 5 + "/clip.mp4"),
+            ("B " + album + "/clip.mp4", "2: .." + "行" + "旅行" * 5 + "/clip.mp4"),
+            ("映" * 22 + "-001.mp4", "映" * 13 + "..-001.mp4"),
+        ])
+
+    def check_rows(self, cases):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "videos"
             for path, _ in cases:
