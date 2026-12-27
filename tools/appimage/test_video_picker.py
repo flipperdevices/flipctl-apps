@@ -72,6 +72,14 @@ class VideoPicker(unittest.TestCase):
             for n in ("01", "02")
         ])
 
+    def test_numbered_copies_keep_the_episode_number(self):
+        self.check_rows([
+            (f"Disk {disk}/Season 1/The Great British Bake Off S12E{n} 1080p.mkv",
+             f"{i}: ..ason 1/..e Off S12E{n} 1080p.mkv")
+            for i, (disk, n) in enumerate(
+                [("A", "01"), ("A", "02"), ("B", "01"), ("B", "02")], 1)
+        ])
+
     def test_shortened_collisions_and_unicode(self):
         album = "旅行" * 12
         self.check_rows([

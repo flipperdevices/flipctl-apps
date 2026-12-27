@@ -125,9 +125,10 @@ local function distinguish_labels()
     for i, label in ipairs(full) do
         labels[i] = fit_label(label, ROW_CELLS)
     end
-    local initial = label_counts()
+    local initial, matches = label_counts(), {}
     for i, label in ipairs(labels) do
-        if initial[label] > 1 then
+        matches[i] = initial[label]
+        if matches[i] > 1 then
             labels[i] = fit_label(full[i], ROW_CELLS, true)
         end
     end
@@ -137,7 +138,10 @@ local function distinguish_labels()
         for i, label in ipairs(labels) do
             if counts[label] > 1 and not numbered[i] then
                 local prefix = i .. ": "
-                labels[i] = prefix .. fit_label(full[i], ROW_CELLS - #prefix)
+                -- Keep the longer suffix if it separated episodes but
+                -- multiple copies of each episode still need numbers.
+                local keep_tail = counts[label] < matches[i]
+                labels[i] = prefix .. fit_label(full[i], ROW_CELLS - #prefix, keep_tail)
                 numbered[i] = true
                 changed = true
             end
