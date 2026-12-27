@@ -86,9 +86,9 @@ local function fit_label(label, room, prefer_tail)
     return folder .. name
 end
 
-local function label_counts()
+local function label_counts(rows)
     local counts = {}
-    for _, label in ipairs(labels) do
+    for _, label in ipairs(rows) do
         counts[label] = (counts[label] or 0) + 1
     end
     return counts
@@ -104,7 +104,7 @@ local function distinguish_labels()
     end
 
     repeat
-        local counts = label_counts()
+        local counts = label_counts(labels)
         local changed = false
         for i, label in ipairs(labels) do
             if counts[label] > 1 and dirs[i] then
@@ -117,31 +117,35 @@ local function distinguish_labels()
         end
     until not changed
 
-    -- Shortening can hide the only difference. Number collisions, allowing
-    -- for the prefix in the same budget. A real name can start with "1: "
-    -- too, so check again whenever a prefix was added.
-    local full, numbered = labels, {}
-    labels = {}
+    -- Compare the alternate endings within each group of matching rows.
+    -- A copy and its original may end up with the same ending, even though
+    -- the longer endings separate episodes within each group.
+    local full, short, first, split = labels, {}, {}, {}
     for i, label in ipairs(full) do
-        labels[i] = fit_label(label, ROW_CELLS)
+        short[i] = fit_label(label, ROW_CELLS)
     end
-    local initial, matches = label_counts(), {}
-    for i, label in ipairs(labels) do
-        matches[i] = initial[label]
-        if matches[i] > 1 then
-            labels[i] = fit_label(full[i], ROW_CELLS, true)
+    local initial = label_counts(short)
+    labels = {}
+    for i, label in ipairs(short) do
+        labels[i] = label
+        if initial[label] > 1 then
+            local ending = fit_label(full[i], ROW_CELLS, true)
+            first[label] = first[label] or ending
+            if ending ~= first[label] then split[label] = true end
+            labels[i] = ending
         end
     end
+
+    -- Number remaining collisions. Check again because a real name can
+    -- itself start with a row number.
+    local numbered = {}
     repeat
-        local counts = label_counts()
+        local counts = label_counts(labels)
         local changed = false
         for i, label in ipairs(labels) do
             if counts[label] > 1 and not numbered[i] then
                 local prefix = i .. ": "
-                -- Keep the longer suffix if it separated episodes but
-                -- multiple copies of each episode still need numbers.
-                local keep_tail = counts[label] < matches[i]
-                labels[i] = prefix .. fit_label(full[i], ROW_CELLS - #prefix, keep_tail)
+                labels[i] = prefix .. fit_label(full[i], ROW_CELLS - #prefix, split[short[i]])
                 numbered[i] = true
                 changed = true
             end

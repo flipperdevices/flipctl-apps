@@ -80,6 +80,14 @@ class VideoPicker(unittest.TestCase):
                 [("A", "01"), ("A", "02"), ("B", "01"), ("B", "02")], 1)
         ])
 
+    def test_copies_and_originals_keep_episode_numbers(self):
+        self.check_rows([
+            (f"{prefix}The Great British Bake Off S12E{n} 1080p.mkv",
+             f"{i}: ..itish Bake Off S12E{n} 1080p.mkv")
+            for i, (prefix, n) in enumerate(
+                [("Copy of ", "01"), ("Copy of ", "02"), ("", "01"), ("", "02")], 1)
+        ])
+
     def test_shortened_collisions_and_unicode(self):
         album = "旅行" * 12
         self.check_rows([
