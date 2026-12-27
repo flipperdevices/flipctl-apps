@@ -29,7 +29,45 @@ end
 
 -- ASS takes { and } as its own, and a filename is somebody else's string.
 local function escape(s)
-    return s:gsub("\\", "\\\\"):gsub("{", "\\{"):gsub("}", "\\}")
+    -- A word joiner after a literal backslash keeps \N and \n on one row.
+    return s:gsub("\\", "\\\226\129\160"):gsub("{", "\\{"):gsub("}", "\\}")
+end
+
+-- Grow matching labels by one folder at a time. Keep the playlist itself
+-- intact: only the text on the panel needs to change.
+local function distinguish_labels()
+    local dirs, hints = {}, {}
+    local root = (os.getenv("VIDEO_ROOT") or ""):gsub("/+$", "")
+    for i, path in ipairs(files) do
+        dirs[i] = path:match("^(.*)/") or ""
+    end
+
+    local counts
+    repeat
+        counts = {}
+        for _, label in ipairs(labels) do
+            counts[label] = (counts[label] or 0) + 1
+        end
+        local changed = false
+        for i, label in ipairs(labels) do
+            if counts[label] > 1 and dirs[i] then
+                local dir = dirs[i]
+                local parent = dir == root and "." or basename(dir)
+                dirs[i] = dir ~= root and dir:match("^(.*)/") or nil
+                labels[i] = parent:gsub("[\r\n]+", " ") .. "/" .. label
+                hints[i] = (hints[i] or 0) + #parent + 1
+                changed = true
+            end
+        end
+    until not changed
+
+    -- A long shared prefix can push the difference off the right edge.
+    -- Allow 32 bytes for the folder hint in the roughly 38-cell row.
+    for i, bytes in pairs(hints) do
+        if bytes > 32 or counts[labels[i]] > 1 then
+            labels[i] = i .. ": " .. labels[i]
+        end
+    end
 end
 
 local function load_list(path)
@@ -88,10 +126,10 @@ local function draw()
                 "{\\an7\\pos(0,%d)\\bord0\\shad0\\1c&H000000&\\p1}m 0 0 l %d 0 l %d %d l 0 %d{\\p0}",
                 y - 1, W, W, ROW, ROW)
             out[#out + 1] = string.format(
-                "{\\an7\\pos(2,%d)\\fs13\\bord0\\shad0\\1c&HFFFFFF&}> %s", y, name)
+                "{\\an7\\pos(2,%d)\\q2\\fs13\\bord0\\shad0\\1c&HFFFFFF&}> %s", y, name)
         else
             out[#out + 1] = string.format(
-                "{\\an7\\pos(2,%d)\\fs13\\bord0\\shad0\\1c&H000000&}  %s", y, name)
+                "{\\an7\\pos(2,%d)\\q2\\fs13\\bord0\\shad0\\1c&H000000&}  %s", y, name)
         end
     end
     mp.set_osd_ass(W, H, table.concat(out, "\n"))
@@ -192,4 +230,5 @@ mp.register_event("end-file", function(event)
 end)
 
 load_list(mp.get_opt("browser-list") or "")
+distinguish_labels()
 show_list()
