@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// flipctl
 # name = "Breathing LED"
-# version = "1.0.0"
+# version = "1.0.1"
 # icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAQ0lEQVR42r1RMRIAIAiC/v9nWpqsTnSQTVTuAACAJCHA5S4ym9vgi4zqJJkq2d7cg7hbXY/zj6z29E3YTXXeI8plH2z16zvZZLuxXwAAAABJRU5ErkJggg=="
 # status = true
 # ///
@@ -9,7 +9,7 @@
 
 Pick the LEDs, the colour, the period, the peak and the shape of the breath, and
 press Start. Left and right adjust the selected row, All and None take every LED at
-once, and leaving hands them back to the kernel's netdev trigger.
+once, and when the app ends flipctl draws them again.
 
 There is no pattern trigger in this kernel, so the breath is driven from here: one
 line per frame down a pipe to a small writer running as root, since sysfs is root's
@@ -89,9 +89,9 @@ COLOUR_ROW, PERIOD_ROW, PEAK_ROW, CURVE_ROW = ROWS - 4, ROWS - 3, ROWS - 2, ROWS
 # It also hands them back, rather than the app doing it. Whoever took the LEDs
 # should be the one to return them: this exits on the pipe closing and on a TERM,
 # and flipctl signals the whole group when an app is closed from the switcher, so a
-# tool that is killed rather than left still gives the ports their lights back.
-# Replaying the udev event is the whole restore, since the rules load the netdev
-# trigger, bind each LED to its interface and set the colours.
+# tool that is killed rather than left still lets go of them. Letting go is leaving
+# the triggers at none and writing no more: flipctl draws the LEDs again when an app
+# ends.
 WRITER = r"""
 import os, signal, sys
 
@@ -121,7 +121,12 @@ try:
                 held[i] = colour
                 os.pwrite(fd, colour.encode(), 0)
 finally:
-    os.system("udevadm trigger --subsystem-match=net --action=add; udevadm settle")
+    for name in NAMES:
+        try:
+            with open(LEDS + name + "/trigger", "w") as f:
+                f.write("none")
+        except OSError:
+            pass
 """
 
 

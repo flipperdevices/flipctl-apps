@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// flipctl
 # name = "ETH LED"
-# version = "1.0.0"
+# version = "1.0.1"
 # icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAUElEQVR42p2SUQrAMAxC+4b3v7L7WaGMVVb9CpiISrDt0WAe+kHaW3ev0aKxats6EQGYsxKZROuM9aGSJYBdbu3yvQWOrKaW9af6T77+1RY3hAg/92/4pe4AAAAASUVORK5CYII="
 # status = true
 # ///
@@ -27,8 +27,8 @@ with CIE 1931, and the breath is the asymmetric gaussian the Breathing LED app
 explains at length. The short version: the eye's response to light is close to a
 cube root, so a linear ramp of duty is not a linear ramp to look at.
 
-Only eth0 is touched. It goes back on the kernel's netdev trigger when the app
-leaves, or when it is killed, since the root writer that took it also returns it.
+Only eth0 is touched. When the app ends, left or killed, the root writer that took
+it lets go of it, and flipctl draws it again.
 """
 
 import asyncio
@@ -41,8 +41,7 @@ import subprocess
 
 import flipctl
 
-# The interface behind the LED called eth0, which is what 99-network-leds.rules
-# binds it to.
+# The interface behind the LED called eth0, the one flipctl lights it for.
 PORT = "end0"
 CARRIER = pathlib.Path(f"/sys/class/net/{PORT}/carrier")
 # The colour the image gives the ethernet ports.
@@ -87,8 +86,8 @@ FACTS = ("Link", "Address", "LED")
 # Runs as root and does nothing but write, so the app keeps one sudo for its life
 # instead of one per frame, and hands the LED back on the way out: the pipe closing
 # or a TERM both get there, and flipctl signals the whole group when an app is
-# closed from the switcher. Replaying the udev event is the whole restore, since the
-# rules load the netdev trigger, bind the LED to its interface and set the colour.
+# closed from the switcher. Handing back is leaving the trigger at none and writing
+# no more: flipctl draws the LEDs again when an app ends.
 #
 # A write that would change nothing is dropped. The LEDs share an i2c device with
 # the buttons at 400kHz, and a fade that has reached its end has nothing to say.
@@ -115,7 +114,11 @@ try:
             held = colour
             os.pwrite(fd, colour.encode(), 0)
 finally:
-    os.system("udevadm trigger --subsystem-match=net --action=add; udevadm settle")
+    try:
+        with open(LED + "trigger", "w") as f:
+            f.write("none")
+    except OSError:
+        pass
 """
 
 
