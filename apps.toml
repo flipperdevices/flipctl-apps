@@ -18,9 +18,9 @@ icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAQ0
 name = "Browser"
 path = "Network/browser-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/browser-aarch64.fap.AppImage"
-version = "1.0.1"
+version = "1.0.2"
 size = 7100936
-sha256 = "1bf9eeb69d9b87d35673d5c009781098b11167c52dee958faeb8c8b5d96e19d9"
+sha256 = "d94dcf9a2a50e63e6ff17ba27177c8218533d07d8f1c1ac4665eaa77a3dd533c"
 icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAR0lEQVR42rWSMQoAIAwDE+j/vxwnFzFYI2YpFC7XoZQkJJngOk8Mn423TN0WkCQA1G7Zua7Ss6trs6CzucJ/RlccG/PPSTMA6x04CEp0lxcAAAAASUVORK5CYII="
 
 [[app]]
