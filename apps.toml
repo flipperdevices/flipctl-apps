@@ -80,8 +80,9 @@ icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAASk
 name = "Hello World"
 path = "hello-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/hello-aarch64.fap.AppImage"
-size = 6867464
-sha256 = "25b4947ca50fb2f7211d099f71b2bbc5a1f0f4305dab42bff67a72718a49bb3f"
+version = "1.0.0"
+size = 6887944
+sha256 = "2e5f91bc636243c358a966a26d2cd475317fca2cbc2b105db08dc42f7e63b80b"
 icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAASUlEQVR42r2RSQoAMAgDE///5/RioRTBBdo5qRASlQAgSWhAkm3RNrKzyeoTK8XKhHLuWSqkU9nTMGV6VY7/GLm3U0RXfbbvPxZSiUPdXkxVBQAAAABJRU5ErkJggg=="
 
 [[app]]
