@@ -64,8 +64,9 @@ name = "Ethernet Tester"
 path = "Test Tools/ethernet-tester.fap.py"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/ethernet-tester.fap.py"
 runtime = "py"
-size = 28514
-sha256 = "03ea3d54ca820e7ffc8eceb5524ebc863e589e62dd7effdb7e00c6efb39e3803"
+version = "1.0.0"
+size = 28534
+sha256 = "5becba307a40440e2f73124fe975d21ebedb6889938e8b7dc95d6c4b5677505e"
 icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAT0lEQVR42q2QQQoAIAgEHen/X95OQQgWWnNRWFZXsQ1JsgMAq/dMjDXi9oNT1Ki1N7aNoxK3dGs2aHQedd2amSXJOwMBvHLzMpWiPn17ZwKPNj/uT3g/3QAAAABJRU5ErkJggg=="
 
 [[app]]
