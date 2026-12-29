@@ -127,8 +127,9 @@ name = "Ping"
 path = "Network/ping.fap.py"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/ping.fap.py"
 runtime = "py"
-size = 7813
-sha256 = "6abbfd94ea3dae8b851158edc6878fcdaff0803d23398bf85fb5b1d60f829bd0"
+version = "1.0.0"
+size = 7833
+sha256 = "65d50fa1bc0cb64d6d81f768a0c252b5a7118c1e82b6e07d81a8608a1dd43c36"
 icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAALUlEQVR42mNgoCX4////f6ppZiTVREZGRkbaO5ciPw68kxjJ0oQeslSN6MEDAD/LJ+MGFZ+HAAAAAElFTkSuQmCC"
 
 [[app]]
