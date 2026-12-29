@@ -122,8 +122,9 @@ name = "Network LEDs"
 path = "Test Tools/network-leds.fap.py"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/network-leds.fap.py"
 runtime = "py"
-size = 5338
-sha256 = "680ee987ab66fec2f14df0927e59c2ad8d39e3c4d72442251d1246c6c8e07f29"
+version = "1.0.0"
+size = 5358
+sha256 = "a4415d558fadb751b84f5c2615af6d6e7341df6c73f21eea6bccfd25cae1349d"
 icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAKklEQVR42mNgGDDwHwqI5TPCBEmxhJGRkZGJ7k6lTuCQwifbj0NII/0BAKS+P9CJc0mpAAAAAElFTkSuQmCC"
 
 [[app]]
