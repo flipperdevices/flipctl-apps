@@ -55,9 +55,9 @@ name = "ETH LED"
 path = "Test Tools/eth-led.fap.py"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/eth-led.fap.py"
 runtime = "py"
-version = "1.0.0"
-size = 13200
-sha256 = "2f418739504ea474f6a7b332eab57a5f96b43a955aaf8df719a1298e5e951fac"
+version = "1.0.1"
+size = 13154
+sha256 = "b13b03a313a1f0dc55e8f53172dc3a1cb93fb6519a4538f62e8daacac22640d1"
 icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAUElEQVR42p2SUQrAMAxC+4b3v7L7WaGMVVb9CpiISrDt0WAe+kHaW3ev0aKxats6EQGYsxKZROuM9aGSJYBdbu3yvQWOrKaW9af6T77+1RY3hAg/92/4pe4AAAAASUVORK5CYII="
 
 [[app]]
