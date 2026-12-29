@@ -136,8 +136,9 @@ name = "Python Runtime"
 path = "Runtimes/python-runtime-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/python-runtime-aarch64.fap.AppImage"
 provides = "py"
-size = 31255048
-sha256 = "0ae388565a282d71f7cc1db1c0272f8c1d5302bd3cea1a0e82fe4b5aec82170a"
+version = "1.0.0"
+size = 31275528
+sha256 = "7521ee5bc56b14e5dab6e265709b14089cec9ed6f77c817b2e5d3c7b9ab80599"
 icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAR0lEQVR4nL3SwQoAIAgD0Dn6/1+2S3SQRBuRx8lDQQ2AQyxXDNVpfAVdhdbFPGQtzCS3CmfQF76CJQKA0UBx5d3/+zntu8WaKjsOEiFAT08AAAAASUVORK5CYII="
 
 [[app]]
