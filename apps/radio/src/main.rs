@@ -7,23 +7,22 @@
 //! in this binary, as the recorder plays its takes, so the app needs nothing on the
 //! device but the sound server every profile has.
 //!
-//! The screen is four of flipctl's dropdown lines. Each one's numbers were worked
-//! out by `flipctl_app::dropdown`, which is also where the strings were cut to the
-//! chip, so what this file does is decide what the rows say, stack them, and turn
-//! a keypress into a change.
+//! The screen is three of flipctl's dropdown lines and its audio output row. Each
+//! one's numbers were worked out by `flipctl_app::dropdown` and `flipctl_app::audio`,
+//! which is also where the strings were cut to the chip, so what this file does is
+//! decide what the rows say, stack them, and turn a keypress into a change.
 
 mod http;
 mod icy;
-mod outputs;
 mod player;
 mod pulse;
 
 use std::cell::RefCell;
 use std::rc::Rc;
-use std::sync::mpsc::Receiver;
 use std::time::Duration;
 
 use flipctl_app::theme::{metric, radius, PANEL_W};
+use flipctl_app::audio::{self, Audio};
 use flipctl_app::{dropdown, font, Key, StatusSource};
 use slint::{ComponentHandle, ModelRc, VecModel};
 
@@ -113,9 +112,6 @@ const RULE_DY: i32 = 49;
 const RULE_AFTER: usize = 3;
 const RULE_PAD_AFTER: i32 = 1;
 
-/// What the sink flipctl pinned is called on the row, as the recorder calls it.
-const SPEAKER: &str = "Speaker";
-
 /// What the Audio device row says until the outputs are known, as the prototype's
 /// own picker says it while its request is in flight. They are asked for off the
 /// thread that draws, so the first frame does not wait for the sound server.
@@ -146,41 +142,6 @@ fn rule_y() -> i32 {
     BODY_TOP + RULE_DY
 }
 
-fn pinned() -> String {
-    pulse::pinned()
-}
-
-/// The sound server's sinks, named and ordered as the recorder has them: the
-/// pinned sink first as Speaker, then HDMI, then DisplayPort, then anything else under its
-/// own description. The speaker is there even if it is not listed, since that is
-/// where the app plays by default.
-fn outputs(devices: Vec<(String, String)>) -> Vec<(String, String)> {
-    let pinned = pinned();
-    let mut others: Vec<_> = devices
-        .into_iter()
-        .filter(|(id, _)| *id != pinned)
-        .map(|(id, description)| {
-            let (rank, label) = label(&id, description);
-            (rank, id, label)
-        })
-        .collect();
-    others.sort_by_key(|(rank, _, _)| *rank);
-    std::iter::once((pinned, SPEAKER.to_string()))
-        .chain(others.into_iter().map(|(_, id, label)| (id, label)))
-        .collect()
-}
-
-/// What an output other than the speaker is called, and where it sorts.
-fn label(id: &str, description: String) -> (usize, String) {
-    let lower = id.to_ascii_lowercase();
-    if lower.contains("hdmi") {
-        (0, "HDMI".into())
-    } else if lower.contains("-dp") || lower.contains("displayport") {
-        (1, "DisplayPort".into())
-    } else {
-        (2, description)
-    }
-}
 
 fn url(station: &str) -> Option<&'static str> {
     URLS.iter().find(|(name, _)| *name == station).map(|(_, url)| *url)
@@ -192,13 +153,9 @@ struct Radio {
     /// was left on rather than to the first one in its list.
     stations: Vec<usize>,
     volume: i32,
-    /// Where the stream can go, as `(sink name, what to show)`. Empty
-    /// until the sound server has answered, and never empty after.
-    devices: Vec<(String, String)>,
-    /// Each new list of them, from the thread watching the sound server.
-    watching: Option<Receiver<Vec<(String, String)>>>,
-    /// Which of `devices`. 0 is the pinned sink, which [`outputs`] puts first.
-    device: usize,
+    /// Where the stream can go, and which of them, kept up to date from the sound
+    /// server once `connect` has started watching it.
+    audio: Audio,
     selected: usize,
     /// The option highlighted in the open picker, which is always the selected
     /// row's own.
@@ -228,9 +185,7 @@ impl Radio {
             stations: vec![0; CITIES.len()],
             // Until the server has said: see `connect`.
             volume: 50,
-            devices: Vec::new(),
-            watching: None,
-            device: 0,
+            audio: Audio::idle(),
             selected: 0,
             picking: None,
             player: None,
@@ -252,7 +207,7 @@ impl Radio {
         if let Some(volume) = self.control(|c| Ok(c.sink_volume(&sink))).flatten() {
             self.volume = volume;
         }
-        self.watching = Some(outputs::watch());
+        self.audio = Audio::watch();
     }
 
     /// One request on the control connection, opening it first if need be. A
@@ -283,17 +238,15 @@ impl Radio {
         stations.get(self.stations[self.city]).copied().unwrap_or_default()
     }
 
-    /// What a row can be set to. The volume is not one of these: it moves rather
-    /// than being chosen from a list, which is what its chip being a bar says.
+    /// What a row can be set to from its picker. The volume is not one of these: it
+    /// moves rather than being chosen from a list, which is what its chip being a
+    /// bar says. Nor is the output: Left and Right step through the devices, and OK
+    /// opens nothing.
     fn options(&self, row: Row) -> Vec<String> {
         match row {
             Row::City => CITIES.iter().map(|(city, _)| city.to_string()).collect(),
             Row::Station => self.city_stations().iter().map(|s| s.to_string()).collect(),
-            Row::Volume => Vec::new(),
-            // None at all until they are known, which is what stops the chevrons
-            // and Ok from offering a choice between one thing and itself.
-            Row::Device if self.devices.is_empty() => Vec::new(),
-            Row::Device => self.devices.iter().map(|(_, label)| label.clone()).collect(),
+            Row::Volume | Row::Device => Vec::new(),
         }
     }
 
@@ -302,15 +255,14 @@ impl Radio {
         match row {
             Row::City => self.city,
             Row::Station => self.stations[self.city],
-            Row::Volume => 0,
-            Row::Device => self.device,
+            Row::Volume | Row::Device => 0,
         }
     }
 
     fn value(&self, row: Row) -> String {
         match row {
             Row::Volume => format!("{}%", self.volume),
-            Row::Device if self.devices.is_empty() => ASKING.to_string(),
+            Row::Device => self.audio.output.current().map_or(ASKING, |d| d.label.as_str()).to_string(),
             row => self.options(row).get(self.current(row)).cloned().unwrap_or_default(),
         }
     }
@@ -335,11 +287,7 @@ impl Radio {
                     self.play();
                 }
             }
-            Row::Volume => {}
-            Row::Device => {
-                self.device = index.min(self.devices.len().saturating_sub(1));
-                self.route();
-            }
+            Row::Volume | Row::Device => {}
         }
     }
 
@@ -356,31 +304,18 @@ impl Radio {
         }
     }
 
-    /// A new list of outputs. The chosen one stays chosen while it is there; when
-    /// it goes, the stream comes back to the speaker rather than following the
-    /// server's default, which is usually another display.
-    fn set_outputs(&mut self, listed: Vec<(String, String)>) {
-        let was = self.sink();
-        self.devices = outputs(listed);
-        match self.devices.iter().position(|(id, _)| *id == was) {
-            Some(index) => self.device = index,
-            None => {
-                self.device = 0;
-                self.route();
-            }
-        }
-        // An open picker stays on a row that exists.
-        if ROWS[self.selected] == Row::Device {
-            let last = self.devices.len() - 1;
-            self.picking = self.picking.map(|p| p.min(last));
-        }
-    }
-
     /// The sink the stream plays on: the chosen output, or the pinned sink until
     /// the outputs are known. Always named, never left to the server's default,
     /// which is often a display.
     fn sink(&self) -> String {
-        self.devices.get(self.device).map_or_else(pinned, |(id, _)| id.clone())
+        self.audio.sink()
+    }
+
+    /// Left or Right on the output row. The stream and the volume row move with it.
+    fn step_output(&mut self, forward: bool) {
+        if self.audio.output.step(forward) {
+            self.route();
+        }
     }
 
     /// The volume is the sink's own gain, not the player's, so it moves whether
@@ -452,9 +387,12 @@ impl Radio {
     ///     connect and read timeouts in http.rs allow. Nothing has failed yet,
     ///     and saying so would be a lie; the bar says it is connecting instead.
     fn tick(&mut self) {
-        // The outputs, if they have changed. Only the newest list matters.
-        if let Some(listed) = self.watching.as_ref().and_then(|rx| rx.try_iter().last()) {
-            self.set_outputs(listed);
+        // The outputs, if they have changed. A chosen one that goes, which is what
+        // a plug in the jack does to the speaker, takes the stream and the volume
+        // row back to the panel rather than to the server's default, which is
+        // usually another display.
+        if self.audio.poll().output {
+            self.route();
         }
         let Some(player) = self.player.as_mut() else {
             return;
@@ -478,10 +416,12 @@ impl Radio {
         self.now = if self.connecting { String::new() } else { player.title() };
     }
 
-    /// The rows as the component draws them.
+    /// The dropdown rows as the component draws them: every row but the output,
+    /// which is `output_row`'s.
     fn rows(&self) -> Vec<DropRow> {
         ROWS.iter()
             .enumerate()
+            .filter(|(_, row)| **row != Row::Device)
             .map(|(i, row)| {
                 let slider = (*row == Row::Volume).then(|| self.volume as f32 / 100.0);
                 let line = dropdown::line(
@@ -502,6 +442,27 @@ impl Radio {
                 }
             })
             .collect()
+    }
+
+    /// The output row, drawn by `AudioOutput`.
+    fn output_row(&self) -> DeviceRow {
+        let i = ROWS.iter().position(|r| *r == Row::Device).unwrap_or(0);
+        let row = audio::row(
+            row_y(i),
+            self.title(Row::Device),
+            &self.audio.output,
+            ASKING,
+            i == self.selected && self.picking.is_none(),
+        );
+        DeviceRow {
+            y: row.y as f32,
+            title: row.title.into(),
+            value: row.value.into(),
+            icon: row.icon,
+            icon_x: row.icon_x as f32,
+            value_x: row.value_x as f32,
+            selected: row.selected,
+        }
     }
 
     fn title(&self, row: Row) -> &'static str {
@@ -568,6 +529,7 @@ impl Radio {
 /// updated in place, so what is drawn cannot disagree with what is true.
 fn apply(ui: &AppWindow, state: &Radio) {
     ui.set_rows(ModelRc::new(VecModel::from(state.rows())));
+    ui.set_output(state.output_row());
     ui.set_rule_y(rule_y() as f32);
     ui.set_sel_y(row_y(state.selected) as f32);
     ui.set_selector(state.picking.is_none() && state.failed.is_none());
@@ -656,6 +618,8 @@ fn key(state: &mut Radio, key: Key) -> bool {
             let forward = matches!(key, Key::Right);
             if row == Row::Volume {
                 state.adjust_volume(if forward { VOLUME_STEP } else { -VOLUME_STEP });
+            } else if row == Row::Device {
+                state.step_output(forward);
             } else {
                 let total = state.options(row).len();
                 // One option is not a choice, and cycling it would restart a
@@ -789,14 +753,28 @@ mod tests {
     /// A state that owes nothing to the machine the test runs on: the device list
     /// comes from the sound server, which is not here.
     fn radio() -> Radio {
-        Radio {
-            devices: outputs(vec![
-                ("alsa_output.platform-sound.stereo-fallback".into(), "Panel Speaker".into()),
-                ("alsa_output.hdmi-stereo".into(), "Digital Stereo (HDMI)".into()),
-            ]),
-            // Not watching, so the tests are not racing the machine's sound server.
-            watching: None,
-            ..Radio::new()
+        let mut audio = Audio::idle();
+        audio.apply(&listing(&[audio::PINNED, HDMI_SINK]));
+        Radio { audio, ..Radio::new() }
+    }
+
+    const HDMI_SINK: &str = "alsa_output.platform-hdmi-sound.HiFi__HDMI__sink";
+    const DP_SINK: &str = "alsa_output.platform-dp0-sound.HiFi__DP__sink";
+    const PHONES_SINK: &str = "alsa_output.platform-sound.HiFi__Headphones__sink";
+
+    /// What the sound server would list: these sinks and the codec's microphone.
+    fn listing(sinks: &[&str]) -> audio::Listed {
+        let pairs = |names: &[&str]| names.iter().map(|n| (n.to_string(), n.to_string())).collect();
+        audio::Listed {
+            sinks: pairs(sinks),
+            sources: pairs(&["alsa_input.platform-sound.HiFi__Mic__source"]),
+        }
+    }
+
+    /// A new listing, taken as `tick` takes it.
+    fn hear(state: &mut Radio, sinks: &[&str]) {
+        if state.audio.apply(&listing(sinks)).output {
+            state.route();
         }
     }
 
@@ -1056,93 +1034,92 @@ mod tests {
     #[test]
     fn a_picker_commits_on_ok_and_not_on_back() {
         let mut state = radio();
-        state.selected = 3;
+        state.selected = 1;
         key(&mut state, Key::Ok);
         assert_eq!(state.picking, Some(0));
         key(&mut state, Key::Down);
         assert_eq!(state.picking, Some(1));
         key(&mut state, Key::Ok);
         assert_eq!(state.picking, None);
-        assert_eq!(state.value(Row::Device), "HDMI");
-        assert_eq!(state.sink(), "alsa_output.hdmi-stereo");
+        assert_eq!(state.stations[state.city], 1);
 
         key(&mut state, Key::Ok);
         key(&mut state, Key::Up);
         key(&mut state, Key::Back);
         assert_eq!(state.picking, None);
-        assert_eq!(state.value(Row::Device), "HDMI", "back changed it");
+        assert_eq!(state.stations[state.city], 1, "back changed it");
     }
 
-    /// The first option is the sink flipctl pinned, once and called Speaker, and
-    /// it is named to the server rather than left to the server's default.
+    /// The output row starts on the pinned speaker, named to the server rather than
+    /// left to its default. Left and Right step through the devices; OK opens
+    /// nothing.
     #[test]
-    fn the_first_output_is_the_pinned_speaker() {
+    fn the_output_row_steps_and_opens_nothing() {
         let mut state = radio();
-        assert_eq!(state.options(Row::Device), [SPEAKER, "HDMI"]);
-        assert_eq!(state.value(Row::Device), SPEAKER);
-        assert_eq!(state.sink(), pinned());
-        state.choose(Row::Device, 1);
-        assert_eq!(state.sink(), "alsa_output.hdmi-stereo");
-    }
-
-    /// Speaker, HDMI, DisplayPort and then the rest, whatever order the server lists them
-    /// in, under the recorder's names.
-    #[test]
-    fn outputs_are_named_and_ordered_as_the_recorder_has_them() {
-        let listed = vec![
-            ("bluez_output.AA_BB.1".into(), "Headphones".into()),
-            (
-                "alsa_output.platform-dp0-sound.stereo-fallback".into(),
-                "DisplayPort Digital Output".into(),
-            ),
-            (
-                "alsa_output.platform-sound.stereo-fallback".into(),
-                "On-board NAU8822 Analog Output".into(),
-            ),
-            ("alsa_output.platform-hdmi-sound.pro-output-0".into(), "HDMI Digital Output".into()),
-        ];
-        let labels: Vec<String> =
-            outputs(listed.clone()).into_iter().map(|(_, label)| label).collect();
-        assert_eq!(labels, [SPEAKER, "HDMI", "DisplayPort", "Headphones"]);
-
-        // The longest of the names, on its chip and in the picker.
-        let mut state = radio();
-        state.set_outputs(listed);
         state.selected = 3;
-        state.choose(Row::Device, 2);
-        assert_eq!(state.value(Row::Device), "DisplayPort");
+        assert_eq!(state.value(Row::Device), audio::SPEAKER);
+        assert_eq!(state.sink(), audio::PINNED);
+        key(&mut state, Key::Ok);
+        assert_eq!(state.picking, None);
+        key(&mut state, Key::Right);
+        assert_eq!(state.value(Row::Device), audio::HDMI);
+        assert_eq!(state.sink(), HDMI_SINK);
+        key(&mut state, Key::Left);
+        assert_eq!(state.sink(), audio::PINNED);
+        shot("output", &state);
+    }
+
+    /// The longest of the output names, on its chip with its icon.
+    #[test]
+    fn displayport_fits_its_chip() {
+        let mut state = radio();
+        hear(&mut state, &[audio::PINNED, HDMI_SINK, DP_SINK]);
+        state.selected = 3;
+        state.step_output(true);
+        state.step_output(true);
+        assert_eq!(state.value(Row::Device), audio::DISPLAYPORT);
+        assert_eq!(state.output_row().value, audio::DISPLAYPORT);
         shot("output-dp", &state);
-        state.picking = Some(2);
-        shot("output-dp-picker", &state);
     }
 
     /// The chosen output stays chosen when the list changes around it, and one
-    /// that goes sends the stream back to the speaker.
+    /// that goes sends the stream back to the panel.
     #[test]
     fn a_new_list_keeps_the_choice_while_it_is_there() {
         let mut state = radio();
-        state.choose(Row::Device, 1);
-        let hdmi = ("alsa_output.hdmi-stereo".to_string(), "Digital Stereo (HDMI)".to_string());
-        let dp = (
-            "alsa_output.platform-dp0-sound.stereo-fallback".to_string(),
-            "DisplayPort".to_string(),
-        );
-        state.set_outputs(vec![dp.clone(), hdmi]);
-        assert_eq!(state.sink(), "alsa_output.hdmi-stereo");
-        assert_eq!(state.device, 1);
-        state.set_outputs(vec![dp]);
-        assert_eq!(state.sink(), pinned());
-        assert_eq!(state.value(Row::Device), SPEAKER);
+        state.step_output(true);
+        hear(&mut state, &[DP_SINK, audio::PINNED, HDMI_SINK]);
+        assert_eq!(state.sink(), HDMI_SINK);
+        hear(&mut state, &[DP_SINK, audio::PINNED]);
+        assert_eq!(state.sink(), audio::PINNED);
+        assert_eq!(state.value(Row::Device), audio::SPEAKER);
     }
 
-    /// Until the outputs are known the row says so and offers nothing, so neither
-    /// the chevrons nor Ok can choose between one thing and itself.
+    /// A plug in the jack swaps the codec's speaker for its headphones. A stream on
+    /// the panel moves with it both ways; one on another output stays there.
+    #[test]
+    fn the_panel_output_follows_the_headphone_plug() {
+        let mut state = radio();
+        hear(&mut state, &[PHONES_SINK, HDMI_SINK]);
+        assert_eq!(state.value(Row::Device), audio::HEADPHONES);
+        assert_eq!(state.sink(), PHONES_SINK);
+        state.selected = 3;
+        shot("output-headphones", &state);
+
+        hear(&mut state, &[audio::PINNED, HDMI_SINK]);
+        assert_eq!(state.sink(), audio::PINNED);
+
+        state.step_output(true);
+        hear(&mut state, &[PHONES_SINK, HDMI_SINK]);
+        assert_eq!(state.sink(), HDMI_SINK);
+    }
+
+    /// Until the outputs are known the row says so, and neither the chevrons nor
+    /// Ok can choose between one thing and itself.
     #[test]
     fn the_output_row_says_it_is_still_asking() {
-        let mut state = radio();
-        state.devices.clear();
+        let mut state = Radio::new();
         assert_eq!(state.value(Row::Device), ASKING);
-        assert!(state.options(Row::Device).is_empty());
         state.selected = 3;
         key(&mut state, Key::Ok);
         assert_eq!(state.picking, None, "a picker opened with nothing in it");

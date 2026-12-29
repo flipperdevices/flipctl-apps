@@ -6,6 +6,7 @@
 # Nothing to install: the stream is fetched, decoded and played in the binary, over
 # the sound server every profile has, so the app works the same in all of them.
 name = "Internet radio"
+version = "1.0.0"
 # The strip the app draws itself, eight 14px frames: the row animates it while it is
 # selected, as the menu does with its own icons.
 icon = "assets/internet_radio_animated.png"

@@ -13,6 +13,7 @@ import { StatusBar } from "@flipctl/statusbar.slint";
 import { DropLine, DropPicker, DropRule, DropRow, DropItem, DropView } from "@flipctl/dropdown.slint";
 import { SelectorFrame, SoftBar } from "@flipctl/frame.slint";
 import { Modal } from "@flipctl/modal.slint";
+import { AudioOutput, DeviceRow } from "@flipctl/audio.slint";
 
 export { DropRow, DropItem, DropView, PanelStatus }
 
@@ -52,6 +53,8 @@ component AppBar inherits Rectangle {
 
 export component AppWindow inherits Shell {
     in property <[DropRow]> rows;
+    // The audio device row, a chevron row with the device's icon: no picker.
+    in property <DeviceRow> output;
     // Where the selector sits, and whether it is drawn at all: an open picker owns
     // the screen, and two selectors would read as two things being chosen.
     in property <length> sel_y;
@@ -105,6 +108,10 @@ export component AppWindow inherits Shell {
 
         for row in root.rows: DropLine {
             line: row;
+        }
+
+        AudioOutput {
+            line: root.output;
         }
 
         DropRule {

@@ -17,13 +17,6 @@ use std::os::unix::net::UnixStream;
 
 use pulseaudio::protocol::{self, ChannelVolume, Command, CommandReply, Volume};
 
-/// The sink flipctl pinned this app to, which is the panel's speaker. The fallback
-/// is the name flipctl falls back to, so the app run by hand still finds it.
-pub fn pinned() -> String {
-    std::env::var("PULSE_SINK")
-        .unwrap_or_else(|_| "alsa_output.platform-sound.stereo-fallback".into())
-}
-
 pub fn err(e: protocol::ProtocolError) -> io::Error {
     match e {
         protocol::ProtocolError::Io(e) => e,
@@ -84,20 +77,6 @@ impl Conn {
     pub fn act(&mut self, command: &Command) -> io::Result<()> {
         self.send(command)?;
         protocol::read_ack_message(&mut self.sock).map(drop).map_err(err)
-    }
-
-    /// The sinks, as `(name, description)`, in the server's order.
-    pub fn sinks(&mut self) -> io::Result<Vec<(String, String)>> {
-        let sinks: protocol::SinkInfoList = self.ask(&Command::GetSinkInfoList)?;
-        Ok(sinks
-            .iter()
-            .map(|s| {
-                let name = s.name.to_string_lossy().into_owned();
-                let described = s.description.as_ref().map(|d| d.to_string_lossy().into_owned());
-                let description = described.unwrap_or_else(|| name.clone());
-                (name, description)
-            })
-            .collect())
     }
 
     pub fn sink_volume(&mut self, name: &str) -> Option<i32> {
