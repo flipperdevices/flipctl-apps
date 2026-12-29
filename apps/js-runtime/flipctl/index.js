@@ -100,7 +100,7 @@ function theme(name, fallback = 0) {
 }
 
 // Advance widths of the panel's 16px title face, ASCII 32..126, one digit each.
-// Generated from crates/flipper-ui/src/font/title.rs, which is itself generated from
+// Generated from crates/flipper-gfx/src/font/title.rs, which is itself generated from
 // the font, and checked against it by tools/appimage/test_bundle.py. This is the face
 // Shell sets as the window default, so it is what an app's text is drawn in.
 const ADVANCES = "22466872446636256366666666234646966666666466686666666668666454664555553552352855554445585554247";

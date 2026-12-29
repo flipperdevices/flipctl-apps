@@ -4,6 +4,7 @@
 # point: a language costs a bundle in the folder, and flipctl knows nothing about
 # either of them. A script named `*.js` asks for `js` because that is its extension.
 name = "JavaScript Runtime"
+version = "1.0.0"
 icon = "icon.png"
 provides = "js"
 wayland = "./AppRun"
