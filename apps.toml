@@ -234,8 +234,9 @@ icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAARE
 name = "USB Device Bridge"
 path = "USB/usb-device-bridge-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/usb-device-bridge-aarch64.fap.AppImage"
-size = 7641608
-sha256 = "e745b1f598f58dc35cfe7a024fd9d44a4d0e61c52905b2d1491f0b9a85e08887"
+version = "1.0.0"
+size = 7670280
+sha256 = "c193703644197ab3edb871e804dba6861fbe5db89bfe2f2613bd14ba9d949398"
 icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAT0lEQVR42q2SSQ4AMAgCwf//mV6bNopdOBkNjhqBRJKEQlGZKnM4kiPfjdrpqkkAEJ19jsZyucCr3DXLVeZiFluzOxodmSS/fs5mXAkZcQCAF2uw61YEAgAAAABJRU5ErkJggg=="
 
 [[app]]
