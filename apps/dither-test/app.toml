@@ -5,6 +5,7 @@
 # than a tone curve, which is a change to how flipctl composites rather than
 # anything in an app.
 name = "Dither Test"
+version = "1.0.0"
 icon = "icon.png"
 wayland = "./AppRun"
 apt = ["mpv"]
