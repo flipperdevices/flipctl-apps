@@ -248,6 +248,7 @@ icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAQAAAC1QeVaAAAAPU
 name = "Wi-Fi Scanner"
 path = "Network/wifi-scanner-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/wifi-scanner-aarch64.fap.AppImage"
-size = 7502344
-sha256 = "8f1498e1e8df82dd41ccd52f49e6a5e4737f74056069393cfb7258944923f5f1"
+version = "1.0.0"
+size = 7498248
+sha256 = "01c5badb55af3d24a96a974743e75f077bf1cd9dbf270b97a7d4d215eda26f49"
 icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAjklEQVR4nJWSUQ6DMAxDnWlwh7HDAndlHAI+OmUqyDWhA0sINfjFUaghVpKznfiqUFjzTi86zwBa8awE78kP/FcTFXX2oitKaOFvTwC9wO/8/uQxw0QddQAwSYM1p4H3YTc2WzBW+Wc91UbxWbTVRGaQOvY46Anbo7Bqhx1002a8crV+ITxqbSEHXbk5ob6GeBjcUCqkKgAAAABJRU5ErkJggg=="
