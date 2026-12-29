@@ -172,8 +172,9 @@ icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAATk
 name = "System Monitor"
 path = "System/sysmon-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/sysmon-aarch64.fap.AppImage"
-size = 6887944
-sha256 = "d5b186d5c4c4a5bb12fabe7e81ef4d097edc04d60c873aeb2ea8396079d0f4e2"
+version = "1.0.0"
+size = 6941192
+sha256 = "2f28e3602197c2fba548af9903fe8af7b3cbac1bda57d925b0a606a35dff77bd"
 icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAT0lEQVR42rWSMQ7AMAgDc/z/z9epQ9MooZbqDZCFbUB1JEiIqjVCVKqoTiSAJfluzsNdrfpubOQ95qdN7VQBOqmSPgCdE6xU8MVf18Y/uAA+Q1fFvcJxhwAAAABJRU5ErkJggg=="
 
 [[app]]
