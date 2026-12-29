@@ -6,6 +6,7 @@
 # their projects' releases through release.lock, iperf3 and its libraries from
 # Debian through deb.lock, so nothing is installed to run it.
 name = "Speed test"
+version = "1.0.0"
 icon = "icon.png"
 wayland = "./target/release/speedtest-app"
 folder = "Network"
