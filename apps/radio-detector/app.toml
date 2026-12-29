@@ -12,6 +12,7 @@
 # `audio` is what earns it the sound server: Locate beeps faster as the signal grows,
 # on the speaker flipctl pins the app to, and changes nothing about the system's sound.
 name = "Radio Detector"
+version = "1.0.0"
 icon = "icon.png"
 wayland = "./target/release/radio-detector-app"
 folder = "SDR"

@@ -8,7 +8,7 @@
 //! ported as it stands.
 
 use flipctl_app::font::{self, BitmapFont, HELVB08, ROW_ACTIVE, TITLE};
-use flipctl_app::paint::{Corners, Surface};
+use flipctl_app::paint::{FrameStyle, Surface};
 use flipctl_app::pixel::Gray8;
 use flipctl_app::theme::{color, metric};
 
@@ -386,7 +386,7 @@ fn rows(s: &mut Surface, x: i32, w: i32, y: i32, items: &[String], selected: usi
         let f = if sel { &HELVB08 } else { &TITLE };
         text(s, f, item, x + (w - pw(f, item)) / 2, ry + if sel { 2 } else { 1 }, color::BLACK);
         if sel {
-            s.selector_frame(x, ry, w, MODAL_ROW_H, 3, Corners::default(), None, color::BLACK);
+            s.selector_frame(x, ry, w, MODAL_ROW_H, FrameStyle::outline(3, color::BLACK));
         }
     }
 }

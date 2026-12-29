@@ -13,7 +13,7 @@ particular is CC BY-SA 3.0 rather than MIT.
 This file is generated from `Cargo.lock` by `scripts/gen-third-party-licenses.sh`.
 Do not edit it by hand.
 
-- **MIT License**: 347 crate(s)
+- **MIT License**: 353 crate(s)
 - **Unicode License v3**: 27 crate(s)
 - **Apache License 2.0**: 10 crate(s)
 - **GNU General Public License v3.0 only**: 10 crate(s)
@@ -5236,40 +5236,16 @@ SOFTWARE.
 ## MIT License (MIT)
 
 Used by:
-  * radio-detector-app 0.1.0 (https://crates.io/crates/radio-detector-app)
-
-```
-MIT License
-
-Copyright (c) 2026 Luigi C.
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-```
---------------------------------------------------------------------------------
-
-## MIT License (MIT)
-
-Used by:
   * flipctl-app 0.1.0 (https://crates.io/crates/flipctl-app)
+  * flipper-data 0.1.0 (https://crates.io/crates/flipper-data)
+  * flipper-gfx 0.1.0 (https://crates.io/crates/flipper-gfx)
+  * flipper-host 0.1.0 (https://crates.io/crates/flipper-host)
+  * flipper-log 0.1.0 (https://crates.io/crates/flipper-log)
+  * flipper-sys 0.1.0 (https://crates.io/crates/flipper-sys)
   * flipper-tokens 0.1.0 (https://crates.io/crates/flipper-tokens)
   * flipper-ui 0.1.0 (https://crates.io/crates/flipper-ui)
+  * flipper-vmodel 0.1.0 (https://crates.io/crates/flipper-vmodel)
+  * radio-detector-app 0.1.0 (https://crates.io/crates/radio-detector-app)
   * chrono 0.4.45 (https://github.com/chronotope/chrono)
   * dpi 0.1.2 (https://github.com/rust-windowing/winit)
   * drm-fourcc 2.2.0 (https://github.com/danielzfranklin/drm-fourcc-rs)
