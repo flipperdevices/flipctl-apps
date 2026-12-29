@@ -226,8 +226,9 @@ icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAOE
 name = "USB BT Keyboard Touchpad"
 path = "USB/usb-keyboard-touchpad-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/usb-keyboard-touchpad-aarch64.fap.AppImage"
-size = 6826504
-sha256 = "c7a33c8ecb5d0635e35474fce3dd3f4dfa3c586457d666475b111d5ca28658d1"
+version = "1.0.0"
+size = 6830600
+sha256 = "44fcc32e4598b1e3e3d8e88c19542d6568454fa2f4dcf263934a604d54e3375c"
 icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAARElEQVR4nM2RMQoAIAwDjfj/L5+4iVaowcFbSkrSDC0lCUDW+1lI1sWBEwSos8jMd43XrZiNLVpGZkma9RZcDSf8P7p0TXRbu4TJGy8AAAAASUVORK5CYII="
 
 [[app]]
