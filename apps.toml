@@ -137,8 +137,9 @@ icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAR0
 name = "Radio Detector"
 path = "SDR/radio-detector-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/radio-detector-aarch64.fap.AppImage"
-size = 7825928
-sha256 = "4cf648e5719bebb3a30a02ff7975372e987a4b0d5dc5e09dd7abe241bad0116b"
+version = "1.0.0"
+size = 7830024
+sha256 = "6a492203c670eccaa09e271007abd21dc17ff150555622da8408473c939a67bf"
 icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAP0lEQVR42mNgIA6UotFEA5I0luJhlxKjiYFY20oJyGG1kWTPw8B/PBin0/4TgbG6iliN1LORZD9SBZQSoCkHAH00M1vLFBTyAAAAAElFTkSuQmCC"
 
 [[app]]
