@@ -2,8 +2,9 @@
 //!
 //! Four services, each measured by a program the bundle carries: speedtest-go on
 //! Ookla's servers, librespeed-cli on LibreSpeed's, cfspeedtest on Cloudflare's, and
-//! iperf3 on a host of the user's own. The app starts the program, reads what it
-//! prints and puts it on the page; `service` is where a line becomes a number.
+//! iperf3 on a public iperf3 server or a host of the user's own. The app starts the
+//! program, reads what it prints and puts it on the page; `service` is where a line
+//! becomes a number.
 //!
 //! Two pages. The settings are flipctl's own menu rows: the service, for Ookla the
 //! city whose servers it lists, and the server, each a "< value >" that Left and
@@ -1142,6 +1143,27 @@ fn apply_kb(ui: &AppWindow, app: &App) {
     ui.set_kb_buttons(strings(&["Cancel", "", "", "", "Done"]));
 }
 
+/// The keys held down. The panel repeats a held key, and a repeat is the same
+/// press: Run starts a test and its repeat would stop it again at once. Only the
+/// arrows keep their repeats, to move along a list or a row's values.
+#[derive(Default)]
+struct Held(Vec<Key>);
+
+impl Held {
+    /// Whether this event is a repeat to drop.
+    fn repeat(&mut self, key: Key, down: bool) -> bool {
+        if !down {
+            self.0.retain(|k| *k != key);
+            return false;
+        }
+        if self.0.contains(&key) {
+            return !matches!(key, Key::Up | Key::Down | Key::Left | Key::Right);
+        }
+        self.0.push(key);
+        false
+    }
+}
+
 /// One key. Returns false for one left to `flipctl_app::unused`: Escape closes the
 /// app and Back sends it to the background.
 fn key(app: &mut App, key: Key, down: bool) -> bool {
@@ -1259,6 +1281,7 @@ fn main() -> Result<(), slint::PlatformError> {
 
     let keys = ui.as_weak();
     let keyed = Rc::clone(&state);
+    let mut held = Held::default();
     ui.on_keyed(move |text, down| {
         let Some(ui) = keys.upgrade() else {
             return;
@@ -1266,6 +1289,9 @@ fn main() -> Result<(), slint::PlatformError> {
         let Some(pressed) = Key::from_slint(text.as_str()) else {
             return;
         };
+        if held.repeat(pressed, down) {
+            return;
+        }
         ui.set_pressed_slot(match (down, pressed.soft_slot()) {
             (true, Some(slot)) => slot as i32,
             _ => -1,
@@ -1785,6 +1811,17 @@ mod tests {
         assert!(!app.running());
         assert_eq!(app.page, Page::Settings);
         assert!(!key(&mut app, Key::Back, true), "and leave from the settings");
+    }
+
+    #[test]
+    fn a_held_run_key_starts_once() {
+        let mut held = Held::default();
+        assert!(!held.repeat(Key::Run, true), "the press acts");
+        assert!(held.repeat(Key::Run, true), "its repeat does not");
+        assert!(!held.repeat(Key::Down, true));
+        assert!(!held.repeat(Key::Down, true), "a held arrow still moves");
+        assert!(!held.repeat(Key::Run, false));
+        assert!(!held.repeat(Key::Run, true), "the next press acts");
     }
 
     #[test]

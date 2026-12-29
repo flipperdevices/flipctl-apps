@@ -2,11 +2,11 @@
 #
 # The measuring is done by programs this bundle carries rather than by this app:
 # speedtest-go (Ookla's servers), librespeed-cli (LibreSpeed's), cfspeedtest
-# (Cloudflare's) and iperf3 (a host of the user's own). The first three come from
-# their projects' releases through release.lock, iperf3 and its libraries from
-# Debian through deb.lock, so nothing is installed to run it.
+# (Cloudflare's) and iperf3 (public iperf3 servers or a host of the user's own).
+# The first three come from their projects' releases through release.lock, iperf3
+# and its libraries from Debian through deb.lock, so nothing is installed to run it.
 name = "Speed test"
-version = "1.0.1"
+version = "1.0.2"
 icon = "icon.png"
 wayland = "./target/release/speedtest-app"
 folder = "Network"
