@@ -112,8 +112,9 @@ name = "NAU8822 Bring-up"
 path = "Test Tools/nau8822-bringup.fap.py"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/nau8822-bringup.fap.py"
 runtime = "py"
-size = 3128
-sha256 = "08044ace900b29f45a91b21c01e966a37218ed684aa0b0bd7c7671c6a12bef51"
+version = "1.0.0"
+size = 3148
+sha256 = "05bc986c52b284d4cd113f43c8cbd6a818ba48e9aa58c3ddd1e7fdb0763c6e29"
 icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAASklEQVR42rWSwQoAIAhDt9H//3JdCjw0qbDdVOZjKGDUp9xcqFQkOarKaTHjjqov2bKsKqW5O8a6uUUkeU3LPmf1VJbt1MMXIwAMSIFbuKsnDG8AAAAASUVORK5CYII="
 
 [[app]]
