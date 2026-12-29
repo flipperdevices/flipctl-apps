@@ -22,6 +22,8 @@ local ROWS = math.floor((H - TOP - 4) / ROW)
 local files, labels = {}, {}
 local sel, first = 1, 1
 local listing = true
+-- The info screen, over playback rather than over the list.
+local info = false
 
 local function basename(path)
     return path:match("([^/]+)$") or path
@@ -46,9 +48,85 @@ local function load_list(path)
     fd:close()
 end
 
+-- Printable ASCII only, as everywhere on the panel: anything else becomes ?, and a
+-- line longer than the panel is wide at the list's size ends in ..
+local INFO_CHARS = 38
+
+local function plain(s)
+    s = tostring(s or ""):gsub("[\192-\255][\128-\191]*", "?"):gsub("[^\32-\126]", "?")
+    if #s > INFO_CHARS then
+        s = s:sub(1, INFO_CHARS - 2) .. ".."
+    end
+    return s
+end
+
+local function clock(seconds)
+    if not seconds then
+        return "-"
+    end
+    seconds = math.floor(seconds)
+    return string.format("%02d:%02d:%02d", math.floor(seconds / 3600), math.floor(seconds / 60) % 60, seconds % 60)
+end
+
+-- What the file is and where playback is, drawn the way the list is: its own
+-- ground, the list's Unifont at the list's size, one fact to a line.
+--
+-- mpv's own OSD message was the first answer and the wrong one: it is sized for a
+-- desktop window and comes out a few blurred pixels high here, over the picture.
+local function info_ass()
+    local lines = { mp.get_property("filename") or "-" }
+    local position = clock(mp.get_property_number("time-pos"))
+        .. " / " .. clock(mp.get_property_number("duration"))
+    if mp.get_property_bool("pause") then
+        position = position .. "  Paused"
+    end
+    lines[#lines + 1] = position
+
+    local video = mp.get_property("current-tracks/video/codec")
+    if video then
+        local w = mp.get_property_number("video-params/w") or mp.get_property_number("current-tracks/video/demux-w")
+        local h = mp.get_property_number("video-params/h") or mp.get_property_number("current-tracks/video/demux-h")
+        if w and h then
+            video = string.format("%s %dx%d", video, w, h)
+        end
+        local fps = mp.get_property_number("container-fps")
+        if fps and fps > 0 then
+            video = string.format("%s %g fps", video, math.floor(fps * 100 + 0.5) / 100)
+        end
+    end
+    lines[#lines + 1] = "Video: " .. (video or "-")
+
+    local audio = mp.get_property("current-tracks/audio/codec")
+    if audio then
+        local rate = mp.get_property_number("audio-params/samplerate")
+            or mp.get_property_number("current-tracks/audio/demux-samplerate")
+        local channels = mp.get_property_number("audio-params/channel-count")
+            or mp.get_property_number("current-tracks/audio/demux-channel-count")
+        if rate then
+            audio = string.format("%s %d Hz", audio, rate)
+        end
+        if channels then
+            audio = string.format("%s %d ch", audio, channels)
+        end
+    end
+    lines[#lines + 1] = "Audio: " .. (audio or "-")
+    lines[#lines + 1] = string.format("Volume: %d%%", math.floor((mp.get_property_number("volume") or 0) + 0.5))
+
+    local out = {
+        string.format(
+            "{\\an7\\pos(0,0)\\bord0\\shad0\\1c&HFFFFFF&\\p1}m 0 0 l %d 0 l %d %d l 0 %d{\\p0}",
+            W, W, H, H),
+    }
+    for i, line in ipairs(lines) do
+        out[#out + 1] = string.format("{\\an7\\pos(2,%d)\\fs13\\bord0\\shad0\\1c&H000000&}%s",
+            4 + (i - 1) * ROW, escape(plain(line)))
+    end
+    return table.concat(out, "\n")
+end
+
 local function draw()
     if not listing then
-        mp.set_osd_ass(W, H, "")
+        mp.set_osd_ass(W, H, info and info_ass() or "")
         return
     end
     if #files == 0 then
@@ -99,6 +177,7 @@ end
 
 local function show_list()
     listing = true
+    info = false
     mp.set_property_bool("pause", true)
     draw()
 end
@@ -158,15 +237,23 @@ mp.add_forced_key_binding("x", "list", function()
     end
 end)
 
+-- Redrawn every second while it is up, so the position keeps moving, and at once
+-- when a key changes what it shows.
+local function refresh()
+    if info and not listing then
+        draw()
+    end
+end
+mp.add_periodic_timer(1, refresh)
+mp.observe_property("pause", "bool", refresh)
+mp.observe_property("volume", "number", refresh)
+
 mp.add_forced_key_binding("b", "info", function()
     if listing then
         return
     end
-    mp.osd_message(string.format("%s\n%s / %s   vol %s",
-        mp.get_property("filename") or "",
-        mp.get_property_osd("time-pos") or "0",
-        mp.get_property_osd("duration") or "0",
-        mp.get_property_osd("volume") or "0"), 3)
+    info = not info
+    draw()
 end)
 
 mp.add_forced_key_binding("z", "leave", function()

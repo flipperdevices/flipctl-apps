@@ -8,7 +8,7 @@
 # It ships no media, so what it plays is whatever you put on the device. mpv itself
 # is in the bundle, unpacked from deb.lock with every library it loads.
 name = "Video Player"
-version = "1.0.1"
+version = "1.0.2"
 icon = "icon.png"
 wayland = "./AppRun"
 # The sound server, and with it the sink pinned to the panel's speaker rather than

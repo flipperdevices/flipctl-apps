@@ -42,9 +42,12 @@ find "$ROOT" -maxdepth 4 -name '.*' -prune -o -type f \
 # --idle keeps the window open with no file loaded, which is what makes a list
 # possible at all. Unifont for the OSD, because a filename is not always Latin and a
 # missing glyph is a box. Sound through the pulse protocol, which takes the sink
-# flipctl pins the app to and loads no plugins from the device.
+# flipctl pins the app to and loads no plugins from the device. --quiet drops the
+# status line, which would otherwise go to the journal ten times a second, and
+# keeps warnings and errors.
 exec "$RUNTIME/usr/bin/mpv" \
     --no-config \
+    --quiet \
     --idle=yes \
     --force-window=yes \
     --keep-open=yes \
