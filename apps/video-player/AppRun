@@ -10,6 +10,23 @@
 # another opening, which is where the blank frames come from.
 set -eu
 APPDIR=${APPDIR:-$(cd "$(dirname "$0")" && pwd)}
+RUNTIME="$APPDIR/runtime"
+
+# mpv and everything it loads come from the bundle, unpacked from deb.lock at build
+# time. Debian keeps a few libraries in subdirectories it normally reaches through
+# /etc/alternatives or a RUNPATH into the device's own tree, so those are named too.
+LIB="$RUNTIME/usr/lib/aarch64-linux-gnu"
+export LD_LIBRARY_PATH="$LIB:$LIB/pulseaudio:$LIB/blas:$LIB/lapack${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+# Text is drawn through fontconfig, which would otherwise read the device's fonts.
+# This config knows only the bundled Unifont, and keeps its cache with the app.
+export FONTCONFIG_FILE="$PWD/fonts.conf"
+cat >"$FONTCONFIG_FILE" <<FONTS
+<?xml version="1.0"?>
+<fontconfig>
+  <dir>$RUNTIME/usr/share/fonts</dir>
+  <cachedir>$PWD/fontconfig</cachedir>
+</fontconfig>
+FONTS
 ROOT=${1:-$HOME}
 LIST=$PWD/playlist
 
@@ -24,14 +41,15 @@ find "$ROOT" -maxdepth 4 -name '.*' -prune -o -type f \
 
 # --idle keeps the window open with no file loaded, which is what makes a list
 # possible at all. Unifont for the OSD, because a filename is not always Latin and a
-# missing glyph is a box.
-exec mpv \
+# missing glyph is a box. Sound through the pulse protocol, which takes the sink
+# flipctl pins the app to and loads no plugins from the device.
+exec "$RUNTIME/usr/bin/mpv" \
     --no-config \
     --idle=yes \
     --force-window=yes \
     --keep-open=yes \
     --vo=wlshm \
-    --ao=pipewire \
+    --ao=pulse \
     --osd-font=Unifont \
     --osd-bar=no \
     --osc=no \
