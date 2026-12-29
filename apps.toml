@@ -83,8 +83,9 @@ icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAASU
 name = "Internet radio"
 path = "Media/radio-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/radio-aarch64.fap.AppImage"
-size = 7531016
-sha256 = "7dbc265efb2168e71aef7de7805f88e15f7bdea8369c48597531a31311f6bf20"
+version = "1.0.0"
+size = 7584264
+sha256 = "8b2047753cefe5fbbe763b06aa45aacc1ea545f452a57198a3fb019a0be77616"
 icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAABwCAYAAAAuYEFgAAAAuUlEQVR42u1YWw7AIAjzkl7SS3Z/y2J8YDEZmzXZD6SKrA1CSuOFRCyBHqCVjz4JNRCNjXq224iF++4B9sJq2eFKDv07RHQnqJvNOOoYUTCoOmqf1PEqaJgUMJuqdqh2BANN7wbGByaaWOqYUi6OOqZCPl0dphDBRECXgY/3HdPnSgx1mB6BP1GH6yR4uwGTozDhFQtQteOM2lGsLNpGPxP4CcpMeNkK1MxKfcd++pnBmuhqZhVtZnUB1hjFnlZa18UAAAAASUVORK5CYII="
 
 [[app]]
