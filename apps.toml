@@ -202,8 +202,9 @@ name = "Uptime"
 path = "System/uptime.fap.js"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/uptime.fap.js"
 runtime = "js"
-size = 4040
-sha256 = "1ae9cfa4609778d185e92dd05bf3cc7a99fe6435c260c52a40f256da1ed334f0"
+version = "1.0.0"
+size = 4061
+sha256 = "75119d7569e0bf692a3cc2592f81908f3569e9df636c27f01e2eb2b3faa11a49"
 icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAATUlEQVR42q2S2woAIAxCNfr/X7aXgojJaHUeJ7vgJA4kCQEkGdWhCQyhHjW4IaveUCWb7LTyxn5zze6sbbT2T+rmZEb8f0c1OXzO6i0Dqp9L12hJUxYAAAAASUVORK5CYII="
 
 [[app]]
