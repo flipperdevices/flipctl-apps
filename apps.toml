@@ -99,8 +99,9 @@ name = "JavaScript Runtime"
 path = "Runtimes/js-runtime-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/js-runtime-aarch64.fap.AppImage"
 provides = "js"
-size = 12864008
-sha256 = "ff82b90204c1c0f3373b0fc71e87be52af83d145e732546ec9ec47ed90b878d0"
+version = "1.0.0"
+size = 12880392
+sha256 = "d4f0edf91f363769befccf36a5a8117b6c3df9c3001d2e48ff6770cdf9221c94"
 icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAR0lEQVR42r2SMQoAIAwDveL/vxwnRaSCZmjG0ISjBElqjpygJEUzFWdTRpD603hB3m9tVGYLwNczy1H7YoYrduqXDwB7q64GMO5XyrzFkzUAAAAASUVORK5CYII="
 
 [[app]]
