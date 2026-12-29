@@ -190,8 +190,9 @@ icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAUE
 name = "Tone Lab"
 path = "Test Tools/tone-lab-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/tone-lab-aarch64.fap.AppImage"
-size = 6785544
-sha256 = "40c4090d249ab8ded94c89330974d7100c4d004b21b1134925f1c62097c137fd"
+version = "1.0.0"
+size = 6789640
+sha256 = "5e0caac1ab1a6b378fbfe3378d198903c8b041cd792fc7ad9ea7d7b127856be5"
 icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAMElEQVR42mNgGDDwHwpIkkcWwKYZmzwTRU4kxgZ0eSaqBxQ+GykKZfoDxsHlHHwAADjfQ8IyZ5M6AAAAAElFTkSuQmCC"
 
 [[app]]
