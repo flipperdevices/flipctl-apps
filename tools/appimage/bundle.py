@@ -25,8 +25,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 
 # The keys flipctl's own scanner reads, written back verbatim into the bundle.
-STRING_KEYS = ("name", "icon", "wayland", "size", "rotate", "runtime", "provides")
-BOOL_KEYS = ("audio", "status")
+STRING_KEYS = ("name", "icon", "wayland", "size", "rotate", "runtime", "provides", "version")
+BOOL_KEYS = ("audio", "status", "back_leaves")
 LIST_KEYS = ("apt", "env")
 
 

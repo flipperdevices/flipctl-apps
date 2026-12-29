@@ -288,6 +288,7 @@ drops anything, and the scan runs in a unit that can reach the GPIO and the USB 
 | Field | What |
 |---|---|
 | `name` | What the Apps menu shows. |
+| `version` | The release, as dotted numbers: `"1.2.0"`. The App Manager compares it, number by number, with the one in the catalogue and offers the app as an update when the catalogue's is later. Raise it with every change you publish. |
 | `wayland` | The command. In the source it is what the bundler turns into the bundle's entry point; in the bundle it is `./AppRun`, and flipctl only needs it non-empty. |
 | `icon` | A PNG beside the manifest, drawn on the app's row: 14px wide, the alpha is the shape, and a strip of 14px frames animates while the row is selected, like the menu's own icons. Without one the bundler puts in its own. |
 | `size` | `"320x200"` for a program that insists on drawing at its own size. The output is made that shape and the frame is scaled to the panel. |
@@ -430,7 +431,7 @@ catalogue being worked on.
 bundle in `target/appimage`, filed under its `folder`, every file under `apps/` with a
 `/// flipctl` block that is not part of a bundle's sources, and a folder's `icon.png`.
 Each entry carries the name, the path under `~/Apps`, the url, the runtime or what it
-provides, the size and the sha256, sorted by name. Never edit `apps.toml` by hand;
+provides, the version, the size and the sha256, sorted by name. Never edit `apps.toml` by hand;
 stage, copy it over, and the diff is the new entry in its place.
 
 Upload the file before the index that names it, so the index never points at a 404:

@@ -115,7 +115,7 @@ icon_of() {
 # One `[[app]]` table. The checksum comes from the sidecar the build already wrote
 # where there is one, and is computed where there is not, which is every script.
 offer() {
-    local path=$1 file=$2 name=$3 runtime=$4 provides=$5 icon=$6 size sha
+    local path=$1 file=$2 name=$3 runtime=$4 provides=$5 icon=$6 version=$7 size sha
     size=$(stat -c %s "$file")
     if [ -e "$file.sha256" ]; then
         sha=$(cut -d' ' -f1 <"$file.sha256")
@@ -133,6 +133,7 @@ offer() {
         echo "url = \"$BASE/$(basename "$path")\""
         if [ -n "$runtime" ]; then echo "runtime = \"$runtime\""; fi
         if [ -n "$provides" ]; then echo "provides = \"$provides\""; fi
+        if [ -n "$version" ]; then echo "version = \"$version\""; fi
         echo "size = $size"
         echo "sha256 = \"$sha\""
         if [ -n "$icon" ]; then echo "icon = \"$icon\""; fi
@@ -168,7 +169,8 @@ for image in "$BUILT"/*.AppImage; do
     install -m 755 "$image" "$DEST${folder:+/$folder}/$name"
     offer "${folder:+$folder/}$name" "$image" \
         "$(key_of "$manifest" name)" "" "$(key_of "$manifest" provides)" \
-        "$(icon_of "$(key_of "$manifest" icon)" "$HERE/apps/$app")"
+        "$(icon_of "$(key_of "$manifest" icon)" "$HERE/apps/$app")" \
+        "$(key_of "$manifest" version)"
     echo "stage: $name${folder:+ in $folder}"
     staged=$((staged + 1))
     offered=$((offered + 1))
@@ -195,7 +197,8 @@ while IFS= read -r rel; do
         [ -n "$runtime" ] || runtime=${rel##*.}
         offer "$rel" "$HERE/apps/$rel" "$(key_of "$block" name)" \
             "$runtime" "$(key_of "$block" provides)" \
-            "$(icon_of "$(key_of "$block" icon)" "$HERE/apps/$dir")"
+            "$(icon_of "$(key_of "$block" icon)" "$HERE/apps/$dir")" \
+            "$(key_of "$block" version)"
         offered=$((offered + 1))
     fi
 done < <(cd "$HERE/apps" && find . -type f -not -path "*/__pycache__/*" -not -path "*/target/*" \

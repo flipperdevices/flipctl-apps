@@ -97,8 +97,10 @@ class Manifests(unittest.TestCase):
                 "wayland": "./target/release/thing",
                 "icon": "ignored.png",
                 "audio": True,
+                "back_leaves": True,
                 "apt": ["mpv", "foo"],
                 "size": "320x200",
+                "version": "1.2.0",
                 "pip": ["requests"],
             },
             icon="thing.png",
@@ -113,7 +115,9 @@ class Manifests(unittest.TestCase):
         self.assertEqual(back["name"], 'Say "hi"')
         self.assertEqual(back["apt"], ["mpv", "foo"])
         self.assertEqual(back["size"], "320x200")
+        self.assertEqual(back["version"], "1.2.0")
         self.assertTrue(back["audio"])
+        self.assertTrue(back["back_leaves"])
         self.assertNotIn("pip", back)
         for line in derived.splitlines()[1:]:
             self.assertFalse(line.startswith((" ", "\t")), line)
