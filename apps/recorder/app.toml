@@ -6,7 +6,7 @@
 # and the encoders and decoders are compiled into the binary. The app never opens the
 # codec itself.
 name = "Voice recorder"
-version = "1.0.0"
+version = "1.0.1"
 icon = "assets/voice_recorder.png"
 wayland = "./target/release/recorder-app"
 folder = "Media"

@@ -323,8 +323,6 @@ impl Recorder {
 
     /// The Edit box: Delete, then the sort order in a chip.
     fn edit(&self, s: &mut Screen, selected: usize) {
-        const PAD: i32 = 4;
-        const TITLE_H: i32 = 14;
         const OPT_H: i32 = 14;
         const SIDE: i32 = 8;
         const SEL_PAD: i32 = 5;
@@ -332,13 +330,17 @@ impl Recorder {
         let titles = ["Sort"];
         let title_w = titles.iter().map(|t| tw(t)).max().unwrap_or(0);
         let w = (SIDE + title_w + 2 + chip_w + SIDE).max(twb("Edit") + SIDE * 2);
-        let h = PAD + TITLE_H + crate::EDIT_ROWS as i32 * OPT_H + PAD;
+        // The title as flipctl's own choice dialog sets it off from its options. The
+        // selector starts a pixel above its row, so the rows start a pixel lower.
+        let title_h = metric::MODAL_LINE_H + metric::CHOICE_TITLE_GAP + 1;
+        let h = metric::CHOICE_PAD + title_h + crate::EDIT_ROWS as i32 * OPT_H + metric::CHOICE_PAD;
         let x = (PANEL_W as i32 - w) / 2;
         let y = (PANEL_H as i32 - h) / 2;
-        let top = y + PAD + TITLE_H;
+        let title_y = y + metric::CHOICE_PAD;
+        let top = title_y + title_h;
         s.scrim = true;
         s.over_frames.push(popup(x, y, w, h));
-        s.over_labels.push(bold(x + (w - twb("Edit")) / 2, y + PAD, "Edit", BLACK));
+        s.over_labels.push(bold(x + (w - twb("Edit")) / 2, title_y + metric::CHOICE_TITLE_DY, "Edit", BLACK));
         s.over_labels.push(label(x + (w - tw("Delete")) / 2, top + 1, "Delete", BLACK));
 
         let chips = [SORTS[self.sort].label().to_string()];
