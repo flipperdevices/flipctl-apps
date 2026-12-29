@@ -5,8 +5,25 @@
 # the grey it is meant to replace, which would defeat the whole comparison.
 set -eu
 APPDIR=${APPDIR:-$(cd "$(dirname "$0")" && pwd)}
+RUNTIME="$APPDIR/runtime"
 
-exec mpv \
+# mpv and everything it loads come from the bundle, unpacked from deb.lock at build
+# time. Debian keeps a few libraries in subdirectories it normally reaches through
+# /etc/alternatives or a RUNPATH into the device's own tree, so those are named too.
+LIB="$RUNTIME/usr/lib/aarch64-linux-gnu"
+export LD_LIBRARY_PATH="$LIB:$LIB/pulseaudio:$LIB/blas:$LIB/lapack${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+# Text is drawn through fontconfig, which would otherwise read the device's fonts.
+# This config knows only the bundled Unifont, and keeps its cache with the app.
+export FONTCONFIG_FILE="$PWD/fonts.conf"
+cat >"$FONTCONFIG_FILE" <<FONTS
+<?xml version="1.0"?>
+<fontconfig>
+  <dir>$RUNTIME/usr/share/fonts</dir>
+  <cachedir>$PWD/fontconfig</cachedir>
+</fontconfig>
+FONTS
+
+exec "$RUNTIME/usr/bin/mpv" \
     --no-config \
     --input-conf="$APPDIR/input.conf" \
     --vo=wlshm \
