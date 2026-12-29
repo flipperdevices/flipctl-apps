@@ -253,9 +253,9 @@ icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAT0
 name = "Video Player"
 path = "Media/video-player-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/video-player-aarch64.fap.AppImage"
-version = "1.0.0"
-size = 965128
-sha256 = "2df08f3026fb997d08fee503fde298b05d50ea0403c7bd809d786872d04c6a93"
+version = "1.0.1"
+size = 99736072
+sha256 = "bb1cfa62f657105f3fe647119951435e37cdecd254e6d75cf27ab6125688733b"
 icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAQklEQVR42sWSOQIAIAzCQv//Z1xdrIqDLEzpQSvbJlABSNKNAyjtSALadqXFKp2k0jVacE7xGOygJbiDnu744XNSDRz6JC2qpZAoAAAAAElFTkSuQmCC"
 
 [[app]]
