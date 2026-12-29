@@ -14,6 +14,7 @@ import { DropLine, DropPicker, DropRow, DropItem, DropView } from "@flipctl/drop
 import { SelectorFrame, SoftBar } from "@flipctl/frame.slint";
 import { Modal } from "@flipctl/modal.slint";
 import { MenuBody, ListItem } from "@flipctl/list.slint";
+import { AudioInput, AudioOutput, DeviceRow } from "@flipctl/audio.slint";
 
 export { DropRow, DropItem, DropView, PanelStatus, ListItem }
 
@@ -146,6 +147,12 @@ export component AppWindow inherits Shell {
     // The recorder: its rows, the selector around one of them, and the meter and
     // the recording panel as shapes.
     in property <[DropRow]> rows;
+    // The device rows: chevron rows with the device's icon, no picker. Hidden
+    // while a take runs.
+    in property <bool> show_input;
+    in property <DeviceRow> input;
+    in property <bool> show_output;
+    in property <DeviceRow> output;
     in property <length> sel_y;
     in property <bool> selector: true;
     in property <[Frame]> frames;
@@ -206,6 +213,14 @@ export component AppWindow inherits Shell {
 
         for row in root.rows: DropLine {
             line: row;
+        }
+
+        if root.show_input: AudioInput {
+            line: root.input;
+        }
+
+        if root.show_output: AudioOutput {
+            line: root.output;
         }
 
         Layer {

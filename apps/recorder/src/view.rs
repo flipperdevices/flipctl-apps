@@ -7,13 +7,14 @@
 
 use std::time::Duration;
 
+use flipctl_app::audio::{self, Selector};
 use flipctl_app::dropdown::{self, Line, Picker};
 use flipctl_app::font::{self, fit, tw};
 use flipctl_app::theme::{metric, radius, PANEL_H, PANEL_W};
 
 use crate::capture::FORMATS;
 use crate::files::{self, SORTS};
-use crate::{Overlay, Page, Recorder, Row, INPUTS, ROWS};
+use crate::{Overlay, Page, Recorder, Row, ROWS};
 
 /// Inks, as `ui/app.slint`'s `Inks.of` numbers them.
 pub const BLACK: i32 = 0;
@@ -61,6 +62,10 @@ pub struct Screen {
     pub page: i32,
     pub buttons: [&'static str; 5],
     pub rows: Vec<Line>,
+    /// The device rows, drawn by AudioInput and AudioOutput; hidden while a take
+    /// runs.
+    pub input: Option<audio::Row>,
+    pub output: Option<audio::Row>,
     pub sel_y: Option<i32>,
     pub frames: Vec<Frame>,
     pub labels: Vec<Label>,
@@ -156,11 +161,29 @@ impl Recorder {
     fn value(&self, row: Row) -> String {
         match row {
             Row::Gain => self.gain.map_or("-".into(), |g| format!("{g}%")),
-            Row::Input if self.codec == Some(false) => "Not found".into(),
-            Row::Input => INPUTS[self.input].into(),
+            Row::Input | Row::Output => self.device(row).map_or("-".into(), |d| d.label.clone()),
             Row::Name => self.next.clone(),
-            Row::Output => self.output_label(),
             Row::Format => FORMATS[self.format].label().into(),
+        }
+    }
+
+    /// The chosen device on a device row; none for an input the codec lacks.
+    fn device(&self, row: Row) -> Option<&audio::Device> {
+        match row {
+            Row::Input if self.codec != Some(false) => self.audio.input.current(),
+            Row::Output => self.audio.output.current(),
+            _ => None,
+        }
+    }
+
+    /// A device row: the chosen device with its icon, "Not found" for an input
+    /// when the codec has none, and "-" until the server has answered.
+    fn device_row(&self, row: Row, y: i32, selected: bool) -> audio::Row {
+        let title = Self::title(row);
+        match row {
+            Row::Input if self.codec == Some(false) => audio::row(y, title, &Selector::default(), "Not found", false),
+            Row::Input => audio::row(y, title, &self.audio.input, "-", selected),
+            _ => audio::row(y, title, &self.audio.output, "-", selected),
         }
     }
 
@@ -181,8 +204,12 @@ impl Recorder {
         let selected = ROWS[self.selected];
         for (i, row) in self.shown_rows().into_iter().enumerate() {
             let slider = (row == Row::Gain).then(|| self.gain.unwrap_or(0) as f32 / 100.0);
-            let chevrons = row == selected && !picking && (row != Row::Input || self.codec != Some(false));
-            s.rows.push(dropdown::line(row_y(i), Self::title(row), &self.value(row), slider, chevrons));
+            let chevrons = row == selected && !picking;
+            match row {
+                Row::Input => s.input = Some(self.device_row(row, row_y(i), chevrons)),
+                Row::Output => s.output = Some(self.device_row(row, row_y(i), chevrons)),
+                _ => s.rows.push(dropdown::line(row_y(i), Self::title(row), &self.value(row), slider, chevrons)),
+            }
         }
         if !picking {
             s.sel_y = Some(row_y(if self.take.is_some() { 0 } else { self.selected }));
@@ -269,9 +296,7 @@ impl Recorder {
 
     pub fn options(&self, row: Row) -> Vec<String> {
         match row {
-            Row::Input if self.codec != Some(false) => INPUTS.iter().map(|s| s.to_string()).collect(),
             Row::Format => FORMATS.iter().map(|f| f.label().to_string()).collect(),
-            Row::Output => self.outputs.iter().map(|(_, l)| l.clone()).collect(),
             _ => Vec::new(),
         }
     }

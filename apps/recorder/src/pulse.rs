@@ -12,14 +12,10 @@ use std::os::unix::net::UnixStream;
 
 use pulseaudio::protocol::{self, ChannelVolume, Command, CommandReply, Volume};
 
-/// The codec's capture side, by name. Card numbers move between kernels; this name
-/// is derived from the platform device.
-pub const SOURCE: &str = "alsa_input.platform-sound.stereo-fallback";
-
-/// The sink flipctl pinned this app to, which is the panel's speaker.
-pub fn sink() -> String {
-    std::env::var("PULSE_SINK").unwrap_or_else(|_| "alsa_output.platform-sound.stereo-fallback".into())
-}
+/// The codec's built-in microphone, recorded from until the sound server has listed
+/// the inputs. Card numbers move between kernels; this name is derived from the
+/// platform device.
+pub const MIC: &str = "alsa_input.platform-sound.HiFi__Mic__source";
 
 pub fn err(e: protocol::ProtocolError) -> io::Error {
     match e {
@@ -75,7 +71,7 @@ impl Conn {
     }
 
     /// A command answered with an empty reply.
-    fn act(&mut self, command: &Command) -> io::Result<()> {
+    pub fn act(&mut self, command: &Command) -> io::Result<()> {
         self.send(command)?;
         protocol::read_ack_message(&mut self.sock).map(drop).map_err(err)
     }
@@ -93,52 +89,26 @@ impl Conn {
         Some(percent(&info.cvolume))
     }
 
-    /// The outputs a take can be played on, as `(sink name, label)`: the panel's
-    /// speaker, HDMI and DisplayPort first, by those names, then anything else plugged in
-    /// under its own description. HDMI is there only while a display is.
-    pub fn outputs(&mut self) -> Vec<(String, String)> {
-        let sinks: protocol::SinkInfoList = self.ask(&Command::GetSinkInfoList).unwrap_or_default();
-        let mut out: Vec<(usize, String, String)> = sinks
-            .iter()
-            .map(|s| {
-                let name = s.name.to_string_lossy().into_owned();
-                let described = s.description.as_ref().map(|d| d.to_string_lossy().into_owned());
-                let (rank, label) = label(&name, described.as_deref());
-                (rank, name, label)
-            })
-            .collect();
-        out.sort_by(|a, b| (a.0, &a.2).cmp(&(b.0, &b.2)));
-        out.into_iter().map(|(_, name, label)| (name, label)).collect()
-    }
-
+    /// Set every channel the source has: the codec's microphones are mono, and a
+    /// volume with a channel count the device lacks is refused.
     pub fn set_source_volume(&mut self, name: &str, percent: i32) -> io::Result<()> {
+        let info: protocol::SourceInfo =
+            self.ask(&Command::GetSourceInfo(protocol::GetSourceInfo { index: None, name: Some(cstr(name)) }))?;
         self.act(&Command::SetSourceVolume(protocol::SetDeviceVolumeParams {
             device_index: None,
             device_name: Some(cstr(name)),
-            volume: volume(percent),
+            volume: volume(percent, info.cvolume.channels().len()),
         }))
     }
 
     pub fn set_sink_volume(&mut self, name: &str, percent: i32) -> io::Result<()> {
+        let info: protocol::SinkInfo =
+            self.ask(&Command::GetSinkInfo(protocol::GetSinkInfo { index: None, name: Some(cstr(name)) }))?;
         self.act(&Command::SetSinkVolume(protocol::SetDeviceVolumeParams {
             device_index: None,
             device_name: Some(cstr(name)),
-            volume: volume(percent),
+            volume: volume(percent, info.cvolume.channels().len()),
         }))
-    }
-}
-
-/// What an output is called on the row, and where it sorts.
-fn label(name: &str, description: Option<&str>) -> (usize, String) {
-    let lower = name.to_ascii_lowercase();
-    if lower.contains("hdmi") {
-        (1, "HDMI".into())
-    } else if lower.contains("-dp") || lower.contains("displayport") {
-        (2, "DisplayPort".into())
-    } else if lower.contains("platform-sound") {
-        (0, "Speaker".into())
-    } else {
-        (3, flipctl_app::font::ascii(description.unwrap_or(name)))
     }
 }
 
@@ -149,12 +119,13 @@ fn percent(cv: &ChannelVolume) -> i32 {
     (raw as f64 * 100.0 / f64::from(Volume::NORM.as_u32())).round() as i32
 }
 
-/// Both channels at `percent` of the server's 100%.
-fn volume(percent: i32) -> ChannelVolume {
+/// `channels` channels, at least one, all at `percent` of the server's 100%.
+fn volume(percent: i32, channels: usize) -> ChannelVolume {
     let raw = (f64::from(Volume::NORM.as_u32()) * f64::from(percent.clamp(0, 100)) / 100.0).round() as u32;
     let mut cv = ChannelVolume::empty();
-    cv.push(Volume::from_u32_clamped(raw));
-    cv.push(Volume::from_u32_clamped(raw));
+    for _ in 0..channels.max(1) {
+        cv.push(Volume::from_u32_clamped(raw));
+    }
     cv
 }
 
@@ -162,20 +133,12 @@ fn volume(percent: i32) -> ChannelVolume {
 mod tests {
     use super::*;
 
-    /// The device's own sink names, and the radio's HDMI fixture.
-    #[test]
-    fn outputs_are_named_for_the_connector() {
-        assert_eq!(label("alsa_output.platform-sound.stereo-fallback", None), (0, "Speaker".into()));
-        assert_eq!(label("alsa_output.platform-dp0-sound.stereo-fallback", None), (2, "DisplayPort".into()));
-        assert_eq!(label("alsa_output.platform-hdmi-sound.HiFi__HDMI__sink", None), (1, "HDMI".into()));
-        assert_eq!(label("bluez_output.AA_BB.1", Some("Headphones")), (3, "Headphones".into()));
-    }
-
     #[test]
     fn a_volume_reads_back_as_its_percentage() {
         for p in [0, 40, 85, 100] {
-            assert_eq!(percent(&volume(p)), p);
+            assert_eq!(percent(&volume(p, 2)), p);
         }
-        assert_eq!(percent(&volume(150)), 100, "clamped");
+        assert_eq!(percent(&volume(150, 2)), 100, "clamped");
+        assert_eq!(volume(40, 1).channels().len(), 1, "a mono source gets one");
     }
 }

@@ -16,7 +16,7 @@ publish = false
 # is the drawing: flipctl-app is the framework, and through it the widgets, the
 # panel's fonts and the Slint software renderer.
 [dependencies]
-flipctl-app = { git = "https://github.com/flipperdevices/flipctl-slint", rev = "a734454954b853676b867f5a00dd3b39e4a39790" }
+flipctl-app = { git = "https://github.com/flipperdevices/flipctl", rev = "82f988e80571abdf8b9498f95eeed14737e08bd2", features = ["audio"] }
 slint = { version = "1.17", default-features = false, features = ["compat-1-2", "backend-winit-wayland", "renderer-software", "std"] }
 # poll() on the player's socket, and statvfs for the free space.
 libc = "0.2"
@@ -33,11 +33,11 @@ minimp3 = "0.6"
 # the pixels back, which is the only way to check a layout without the device.
 # Tests only, so an app built on the device never compiles it.
 [dev-dependencies]
-flipper-ui = { git = "https://github.com/flipperdevices/flipctl-slint", rev = "a734454954b853676b867f5a00dd3b39e4a39790", default-features = false, features = ["slint"] }
+flipper-ui = { git = "https://github.com/flipperdevices/flipctl", rev = "82f988e80571abdf8b9498f95eeed14737e08bd2", default-features = false, features = ["slint"] }
 png = "0.17"
 
 [build-dependencies]
-flipctl-app = { git = "https://github.com/flipperdevices/flipctl-slint", rev = "a734454954b853676b867f5a00dd3b39e4a39790", features = ["build"] }
+flipctl-app = { git = "https://github.com/flipperdevices/flipctl", rev = "82f988e80571abdf8b9498f95eeed14737e08bd2", features = ["build"] }
 
 [profile.release]
 opt-level = "z"

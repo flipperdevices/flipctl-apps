@@ -1,16 +1,16 @@
 //! The microphone: one capture stream that feeds the level meter all the time and a
 //! take while one is being recorded.
 //!
-//! The samples come from a record stream on the codec's source over the sound
-//! server's socket (pulse.rs), and everything after that happens here, in the one
-//! thread that reads them: the channel is chosen, filtered, levelled, measured, and
+//! The samples come from a mono record stream on one of the codec's sources over
+//! the sound server's socket (pulse.rs), and everything after that happens here, in
+//! the one thread that reads them: they are filtered, levelled, measured, and
 //! written as WAV, or encoded to MP3 by LAME or to OGG by libvorbis, both compiled
 //! into the app. Nothing is run and nothing has to be installed.
 //!
-//! The codec puts the built-in microphone on the left channel and the headset jack on
-//! the right, so choosing the input is choosing a channel, and nothing on the
-//! machine changes. The prototype's chain was that channel, a high-pass at 80Hz and
-//! a fixed 6dB of gain; a fixed gain left speech 37dB under the peaks of a real take
+//! The codec's sound card gives the built-in microphone and the headset jack a
+//! source each, so choosing the input is choosing which source the stream is opened
+//! on, and nothing on the machine changes. The prototype's chain was one channel, a
+//! high-pass at 80Hz and a fixed 6dB of gain; a fixed gain left speech 37dB under the peaks of a real take
 //! (RMS -38.5dBFS against a -1.6dBFS click), so the gain here is an AGC instead, with
 //! a limiter after it.
 //!
@@ -22,7 +22,7 @@ use std::io::{self, BufWriter, Read, Seek, SeekFrom, Write};
 use std::net::Shutdown;
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::Arc;
 use std::thread::JoinHandle;
@@ -31,7 +31,7 @@ use std::time::Duration;
 use pulseaudio::protocol;
 
 use crate::length::wav_header;
-use crate::pulse::{self, Conn};
+use crate::pulse::Conn;
 
 /// The codec's native rate. Resampling down to 16kHz cut everything above 8kHz and
 /// was audible, which is why the prototype went back up.
@@ -189,8 +189,6 @@ enum Ask {
 struct Shared {
     /// The loudest sample since the page last asked, 0 to 32767.
     peak: AtomicU32,
-    /// 0 the left channel, the built-in microphone; 1 the right, the jack.
-    channel: AtomicUsize,
     paused: AtomicBool,
     /// Samples written to the current take, which is its length.
     frames: AtomicU64,
@@ -207,19 +205,19 @@ pub struct Capture {
 }
 
 impl Capture {
-    /// Start listening on the codec's source, keeping `channel`.
-    pub fn open(channel: usize) -> io::Result<Self> {
+    /// Start listening on `source`.
+    pub fn open(source: &str) -> io::Result<Self> {
         let mut conn = Conn::open()?;
-        let fragment = RATE / 50 * 4;
+        let fragment = RATE / 50 * 2;
         let reply: protocol::CreateRecordStreamReply =
             conn.ask(&protocol::Command::CreateRecordStream(protocol::RecordStreamParams {
                 sample_spec: protocol::SampleSpec {
                     format: protocol::SampleFormat::S16Le,
-                    channels: 2,
+                    channels: 1,
                     sample_rate: RATE,
                 },
-                channel_map: protocol::ChannelMap::stereo(),
-                source_name: Some(std::ffi::CString::new(pulse::SOURCE).unwrap()),
+                channel_map: protocol::ChannelMap::mono(),
+                source_name: Some(std::ffi::CString::new(source).unwrap_or_default()),
                 buffer_attr: protocol::stream::BufferAttr {
                     fragment_size: fragment,
                     ..Default::default()
@@ -230,7 +228,6 @@ impl Capture {
         let socket = conn.sock.get_ref().try_clone()?;
         let shared = Arc::new(Shared {
             peak: AtomicU32::new(0),
-            channel: AtomicUsize::new(channel),
             paused: AtomicBool::new(false),
             frames: AtomicU64::new(0),
             failed: AtomicBool::new(false),
@@ -247,10 +244,6 @@ impl Capture {
     /// The loudest sample since the last call, 0.0 to 1.0.
     pub fn level(&self) -> f32 {
         self.shared.peak.swap(0, Ordering::Relaxed) as f32 / 32767.0
-    }
-
-    pub fn set_channel(&self, channel: usize) {
-        self.shared.channel.store(channel, Ordering::Relaxed);
     }
 
     fn ask(&self, ask: impl FnOnce(Sender<io::Result<()>>) -> Ask) -> io::Result<()> {
@@ -343,19 +336,13 @@ fn run(mut conn: Conn, stream: u32, shared: &Shared, asks: &Receiver<Ask>) {
     }
 }
 
-/// One chunk of stereo frames: the chosen channel through the chain, measured, and
-/// written when a take is running and not held.
+/// One chunk of mono frames through the chain, measured, and written when a take is
+/// running and not held.
 fn process(bytes: &[u8], chain: &mut Chain, shared: &Shared, sink: &mut Option<Sink>) {
-    let channel = shared.channel.load(Ordering::Relaxed).min(1);
-    if channel != chain.channel {
-        *chain = Chain::new();
-        chain.channel = channel;
-    }
-    let mut out = Vec::with_capacity(bytes.len() / 4);
+    let mut out = Vec::with_capacity(bytes.len() / 2);
     let mut peak = 0u32;
-    for frame in bytes.as_chunks::<4>().0 {
-        let at = channel * 2;
-        let x = f32::from(i16::from_le_bytes([frame[at], frame[at + 1]])) / 32768.0;
+    for frame in bytes.as_chunks::<2>().0 {
+        let x = f32::from(i16::from_le_bytes(*frame)) / 32768.0;
         let y = (chain.step(x) * 32767.0) as i16;
         peak = peak.max(u32::from(y.unsigned_abs()));
         out.push(y);
@@ -389,9 +376,8 @@ const AGC_GATE: f32 = 0.0018;
 /// Where the limiter starts to bend, -1dBFS.
 const LIMIT: f32 = 0.89;
 
-/// The chain after the channel: high-pass, AGC, limiter.
+/// The chain: high-pass, AGC, limiter.
 struct Chain {
-    channel: usize,
     highpass: Highpass,
     /// The input's envelope: quick to rise, slow to fall.
     env: f32,
@@ -406,7 +392,6 @@ impl Chain {
     fn new() -> Self {
         let per = |seconds: f32| 1.0 - (-1.0 / (seconds * RATE as f32)).exp();
         Self {
-            channel: 0,
             highpass: Highpass::new(HIGHPASS_HZ, RATE as f32),
             env: 0.0,
             gain: 4.0,
@@ -483,20 +468,19 @@ pub fn path(dir: &Path, name: &str, format: Format) -> PathBuf {
 mod tests {
     use super::*;
 
-    /// Stereo frames of a 440Hz tone at `left` on the left and `right` on the right.
-    fn tone(left: f32, right: f32, n: usize) -> Vec<u8> {
+    /// Mono frames of a 440Hz tone at `amplitude`.
+    fn tone(amplitude: f32, n: usize) -> Vec<u8> {
         (0..n)
             .flat_map(|i| {
                 let s = (std::f32::consts::TAU * 440.0 * i as f32 / RATE as f32).sin();
-                [((left * s) as i16).to_le_bytes(), ((right * s) as i16).to_le_bytes()].concat()
+                ((amplitude * s) as i16).to_le_bytes()
             })
             .collect()
     }
 
-    fn shared(channel: usize) -> Shared {
+    fn shared() -> Shared {
         Shared {
             peak: AtomicU32::new(0),
-            channel: AtomicUsize::new(channel),
             paused: AtomicBool::new(false),
             frames: AtomicU64::new(0),
             failed: AtomicBool::new(false),
@@ -508,13 +492,12 @@ mod tests {
     }
 
     #[test]
-    fn the_meter_reads_only_the_chosen_channel() {
-        let input = tone(8000.0, 0.0, 4800);
-        let (left, right) = (shared(0), shared(1));
-        process(&input, &mut Chain::new(), &left, &mut None);
-        assert!(left.peak.load(Ordering::Relaxed) > 8000, "lifted");
-        process(&input, &mut Chain::new(), &right, &mut None);
-        assert_eq!(right.peak.load(Ordering::Relaxed), 0);
+    fn the_meter_reads_the_stream() {
+        let (sound, silence) = (shared(), shared());
+        process(&tone(8000.0, 4800), &mut Chain::new(), &sound, &mut None);
+        assert!(sound.peak.load(Ordering::Relaxed) > 8000, "lifted");
+        process(&tone(0.0, 4800), &mut Chain::new(), &silence, &mut None);
+        assert_eq!(silence.peak.load(Ordering::Relaxed), 0);
     }
 
     /// The take that prompted it: a voice at about -38dBFS comes out near the target,
@@ -523,9 +506,9 @@ mod tests {
     fn the_agc_brings_quiet_and_loud_speech_to_the_same_level() {
         for amplitude in [400.0, 26_000.0] {
             let mut chain = Chain::new();
-            let input = tone(amplitude, 0.0, RATE as usize * 6);
+            let input = tone(amplitude, RATE as usize * 6);
             let out: Vec<i16> = input
-                .as_chunks::<4>()
+                .as_chunks::<2>()
                 .0
                 .iter()
                 .map(|f| (chain.step(f32::from(i16::from_le_bytes([f[0], f[1]])) / 32768.0) * 32767.0) as i16)
@@ -557,14 +540,14 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("recorder-capture-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let file = path(&dir, &format!("take-{}", format.ext()), format);
-        let s = shared(0);
+        let s = shared();
         let mut chain = Chain::new();
         let mut sink = Some(Sink::open(&file, format).unwrap());
         for _ in 0..30 {
-            process(&tone(4000.0, 0.0, 4800), &mut chain, &s, &mut sink);
+            process(&tone(4000.0, 4800), &mut chain, &s, &mut sink);
         }
         s.paused.store(true, Ordering::Relaxed);
-        process(&tone(4000.0, 0.0, 4800), &mut chain, &s, &mut sink);
+        process(&tone(4000.0, 4800), &mut chain, &s, &mut sink);
         assert_eq!(s.frames.load(Ordering::Relaxed), 30 * 4800, "nothing written while paused");
         sink.unwrap().finish().unwrap();
         file
@@ -605,9 +588,9 @@ mod tests {
     /// A WAV whose last buffered writes cannot reach the disk is not finished.
     #[test]
     fn a_full_disk_fails_the_finish() {
-        let s = shared(0);
+        let s = shared();
         let mut sink = Some(Sink::open(Path::new("/dev/full"), Format::Wav).unwrap());
-        process(&tone(4000.0, 0.0, 100), &mut Chain::new(), &s, &mut sink);
+        process(&tone(4000.0, 100), &mut Chain::new(), &s, &mut sink);
         assert!(!s.failed.load(Ordering::Relaxed), "still in the buffer");
         let e = sink.unwrap().finish().unwrap_err();
         assert_eq!(e.raw_os_error(), Some(28), "ENOSPC: {e}");

@@ -56,21 +56,43 @@ fn folder(test: &str, takes: &[&str]) -> PathBuf {
     dir
 }
 
+const HDMI_SINK: &str = "alsa_output.platform-hdmi-sound.HiFi__HDMI__sink";
+const DP_SINK: &str = "alsa_output.platform-dp0-sound.stereo-fallback";
+const PHONES_SINK: &str = "alsa_output.platform-sound.HiFi__Headphones__sink";
+const HEADSET_SRC: &str = "alsa_input.platform-sound.HiFi__Headset__source";
+
+/// What the sound server would list: these sinks, and the codec's two microphones,
+/// which are both always there.
+fn listing(sinks: &[&str]) -> audio::Listed {
+    let pairs = |names: &[&str]| names.iter().map(|n| (n.to_string(), n.to_string())).collect();
+    audio::Listed { sinks: pairs(sinks), sources: pairs(&[pulse::MIC, HEADSET_SRC]) }
+}
+
+/// Selectors fed one listing and nothing else, so the tests are not racing the
+/// machine's sound server.
+fn heard(sinks: &[&str]) -> Audio {
+    let mut audio = Audio::idle();
+    audio.apply(&listing(sinks));
+    audio
+}
+
+/// A new listing, taken as `tick` takes it.
+fn hear(state: &mut Recorder, sinks: &[&str]) {
+    let changed = state.audio.apply(&listing(sinks));
+    state.heard(changed);
+}
+
 /// A state that owes nothing to the machine: the codec answered, the gain known.
 fn recorder(test: &str, takes: &[&str]) -> Recorder {
     let dir = folder(test, takes);
     Recorder {
         asking: None,
+        audio: heard(&[audio::PINNED, HDMI_SINK, DP_SINK]),
         codec: Some(true),
         gain: Some(40),
         next: files::next_name(&dir),
         dir,
         level: 0.5,
-        outputs: vec![
-            ("alsa_output.platform-sound.stereo-fallback".into(), "Speaker".into()),
-            ("alsa_output.platform-hdmi-sound.HiFi__HDMI__sink".into(), "HDMI".into()),
-            ("alsa_output.platform-dp0-sound.stereo-fallback".into(), "DisplayPort".into()),
-        ],
         started: Instant::now() - Duration::from_millis(1234),
         ..Recorder::new()
     }
@@ -258,23 +280,74 @@ fn sort_orders_the_list_and_keeps_the_selection() {
     assert!(matches!(state.overlay, Overlay::None));
 }
 
-/// Output device is the row under Input device: Left and Right cycle it, Ok opens
-/// its picker, and a take then plays on that sink.
+fn output_label(state: &Recorder) -> &str {
+    state.audio.output.current().map_or("-", |d| d.label.as_str())
+}
+
+fn input_label(state: &Recorder) -> &str {
+    state.audio.input.current().map_or("-", |d| d.label.as_str())
+}
+
+/// Output device is the row under Input device: Left and Right step through it, Ok
+/// opens nothing, and a take then plays on that sink.
 #[test]
 fn the_output_row_chooses_the_sink() {
     let mut state = recorder("output", &[]);
     state.key(Key::Down);
     state.key(Key::Down);
     assert_eq!(ROWS[state.selected], Row::Output, "under Input device");
+    assert_eq!(state.sink(), audio::PINNED);
     state.key(Key::Right);
-    assert_eq!(state.output_label(), "HDMI");
+    assert_eq!(output_label(&state), audio::HDMI);
     state.key(Key::Ok);
-    assert_eq!(state.picking, Some(1));
-    shot("output-picker", &state);
-    state.key(Key::Down);
-    state.key(Key::Ok);
-    assert_eq!(state.sink(), "alsa_output.platform-dp0-sound.stereo-fallback");
+    assert_eq!(state.picking, None, "no list on Ok");
+    state.key(Key::Right);
+    assert_eq!(state.sink(), DP_SINK);
     shot("output", &state);
     state.key(Key::Right);
-    assert_eq!(state.output_label(), "Speaker", "round to the first");
+    assert_eq!(output_label(&state), audio::SPEAKER, "round to the first");
+}
+
+/// A plug in the jack swaps the codec's speaker for its headphones and offers the
+/// headset's microphone. A choice of the panel follows the plug both ways, and a
+/// choice of anything else stays; pulling it while the headset is recording saves
+/// the take and goes back to the built-in microphone.
+#[test]
+fn the_devices_follow_the_jack() {
+    let mut state = recorder("plug", &[]);
+    let names = |s: &Recorder| s.audio.input.devices().iter().map(|d| d.label.clone()).collect::<Vec<_>>();
+    assert_eq!(names(&state), [audio::MIC], "the headset only while plugged");
+
+    hear(&mut state, &[PHONES_SINK, HDMI_SINK]);
+    assert_eq!(output_label(&state), audio::HEADPHONES);
+    assert_eq!(state.sink(), PHONES_SINK);
+    assert_eq!(names(&state), [audio::MIC, audio::HEADSET]);
+    state.selected = ROWS.iter().position(|r| *r == Row::Input).unwrap();
+    state.key(Key::Right);
+    assert_eq!(input_label(&state), audio::HEADSET);
+    assert_eq!(state.source(), HEADSET_SRC);
+    shot("input", &state);
+    state.selected = 0;
+    recording(&mut state);
+
+    hear(&mut state, &[audio::PINNED, HDMI_SINK]);
+    assert!(state.take.is_none(), "the take was saved");
+    assert_eq!(output_label(&state), audio::SPEAKER);
+    assert_eq!(state.source(), pulse::MIC, "back to the built-in microphone");
+
+    state.audio.output.step(true);
+    hear(&mut state, &[PHONES_SINK, HDMI_SINK]);
+    assert_eq!(output_label(&state), audio::HDMI);
+}
+
+/// With no codec the input row says so, and Left and Right leave it alone.
+#[test]
+fn a_missing_codec_is_not_an_input() {
+    let mut state = recorder("nocodec", &[]);
+    state.codec = Some(false);
+    state.selected = 1;
+    state.key(Key::Right);
+    let row = state.screen(Duration::ZERO).input.unwrap();
+    assert_eq!((row.value.as_str(), row.icon, row.selected), ("Not found", 0, false));
+    shot("no-codec", &state);
 }

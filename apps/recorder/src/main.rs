@@ -25,6 +25,7 @@ use std::rc::Rc;
 use std::sync::mpsc::{self, Receiver};
 use std::time::{Duration, Instant};
 
+use flipctl_app::audio::{self, Audio, Changed};
 use flipctl_app::{Key, StatusSource};
 use slint::{ComponentHandle, ModelRc, VecModel};
 
@@ -32,10 +33,6 @@ use capture::{Capture, Format, FORMATS};
 use files::SORTS;
 
 slint::include_modules!();
-
-/// The inputs, in the order the Input device row offers them: the codec's left
-/// channel and its right.
-pub const INPUTS: [&str; 2] = ["Built-in mic", "3.5 Audio"];
 
 /// The gains move in fives, as the radio's volume does.
 const STEP: i32 = 5;
@@ -109,12 +106,10 @@ pub enum Overlay {
 }
 
 /// What the thread sent to ask the sound server came back with: the connection the
-/// volumes are set over, the input gain if the codec's source is there, and the
-/// speaker's volume.
+/// volumes are set over, and the input gain if the codec's source is there.
 struct Nodes {
     conn: Option<pulse::Conn>,
     gain: Option<i32>,
-    outputs: Vec<(String, String)>,
 }
 
 pub struct Recorder {
@@ -122,7 +117,6 @@ pub struct Recorder {
     /// Index into ROWS; always a selectable row.
     pub selected: usize,
     pub picking: Option<usize>,
-    pub input: usize,
     pub format: usize,
     /// The input gain, 0 to 100, once the source has answered.
     pub gain: Option<i32>,
@@ -131,7 +125,11 @@ pub struct Recorder {
     /// Whether the codec's source is there; nothing until asked.
     pub codec: Option<bool>,
     asking: Option<Receiver<Nodes>>,
+    /// The Input device and Output device rows, kept up to date from the server.
+    pub audio: Audio,
     capture: Option<Capture>,
+    /// The source `capture` was opened on.
+    opened: String,
     pub level: f32,
     pub take: Option<Take>,
     pub paused: bool,
@@ -148,9 +146,6 @@ pub struct Recorder {
     pub sort: usize,
     pub overlay: Overlay,
     pub error: Option<Vec<String>>,
-    /// Where a take is played, as `(sink name, label)`, and which of them.
-    pub outputs: Vec<(String, String)>,
-    pub output: usize,
     started: Instant,
 }
 
@@ -162,22 +157,22 @@ impl Recorder {
             .name("nodes".into())
             .spawn(move || {
                 let mut conn = pulse::Conn::open().ok();
-                let gain = conn.as_mut().and_then(|c| c.source_volume(pulse::SOURCE));
-                let outputs = conn.as_mut().map(|c| c.outputs()).unwrap_or_default();
-                let _ = tx.send(Nodes { conn, gain, outputs });
+                let gain = conn.as_mut().and_then(|c| c.source_volume(pulse::MIC));
+                let _ = tx.send(Nodes { conn, gain });
             })
             .expect("spawn nodes");
         Self {
             page: Page::Main,
             selected: 0,
             picking: None,
-            input: 0,
             format: 0,
             gain: None,
             control: None,
             codec: None,
             asking: Some(rx),
+            audio: Audio::watch(),
             capture: None,
+            opened: String::new(),
             level: 0.0,
             take: None,
             paused: false,
@@ -193,8 +188,6 @@ impl Recorder {
             sort: 0,
             overlay: Overlay::None,
             error: None,
-            outputs: Vec::new(),
-            output: 0,
             started: Instant::now(),
         }
     }
@@ -208,7 +201,8 @@ impl Recorder {
     fn listen(&mut self) {
         let wanted = self.codec == Some(true) && (self.page == Page::Main || self.take.is_some());
         if wanted && self.capture.is_none() {
-            self.capture = Capture::open(self.input).ok();
+            self.opened = self.source();
+            self.capture = Capture::open(&self.opened).ok();
         } else if !wanted && self.capture.is_some() {
             self.capture = None;
             self.level = 0.0;
@@ -264,10 +258,38 @@ impl Recorder {
         }
     }
 
-    fn set_input(&mut self, input: usize) {
-        self.input = input;
-        if let Some(capture) = self.capture.as_ref() {
-            capture.set_channel(input);
+    /// The source a take is recorded from: the chosen input, or the codec's
+    /// microphone until the inputs are known.
+    pub fn source(&self) -> String {
+        self.audio.source().unwrap_or_else(|| pulse::MIC.into())
+    }
+
+    /// A new listing, or Left and Right on a device row. Each input is a source of
+    /// its own, so the meter's stream is opened again on a new one and the gain row
+    /// becomes that source's. The rows other than the gain do not move while a take
+    /// runs, so a new input then is the headset's plug pulled: the take is saved.
+    /// A take being played keeps its output, and its volume row becomes the one
+    /// a new take would be played on.
+    fn heard(&mut self, changed: Changed) {
+        let source = self.source();
+        if changed.input && source != self.opened {
+            if self.take.is_some() {
+                self.stop();
+            }
+            self.capture = None;
+            self.level = 0.0;
+            if let Some(gain) = self.control.as_mut().and_then(|c| c.source_volume(&source)) {
+                self.gain = Some(gain);
+            }
+            self.listen();
+        }
+        if changed.output {
+            let sink = self.sink();
+            if let Overlay::Player(p) = &mut self.overlay {
+                if let Some(volume) = self.control.as_mut().and_then(|c| c.sink_volume(&sink)) {
+                    p.volume = volume;
+                }
+            }
         }
     }
 
@@ -275,7 +297,8 @@ impl Recorder {
         let Some(gain) = self.gain else { return };
         let gain = (gain + delta).clamp(0, 100);
         self.gain = Some(gain);
-        self.control(|c| c.set_source_volume(pulse::SOURCE, gain));
+        let source = self.source();
+        self.control(|c| c.set_source_volume(&source, gain));
     }
 
     /// Set a volume over the control connection, opening it again once if the
@@ -291,20 +314,16 @@ impl Recorder {
     }
 
     fn choose(&mut self, row: Row, index: usize) {
-        match row {
-            Row::Input => self.set_input(index.min(INPUTS.len() - 1)),
-            Row::Format => self.format = index.min(FORMATS.len() - 1),
-            Row::Output => self.output = index.min(self.outputs.len().saturating_sub(1)),
-            _ => {}
+        if row == Row::Format {
+            self.format = index.min(FORMATS.len() - 1);
         }
     }
 
     fn current(&self, row: Row) -> usize {
-        match row {
-            Row::Input => self.input,
-            Row::Format => self.format,
-            Row::Output => self.output,
-            _ => 0,
+        if row == Row::Format {
+            self.format
+        } else {
+            0
         }
     }
 
@@ -342,15 +361,10 @@ impl Recorder {
         self.file_scroll = self.file_scroll.min(self.files.len().saturating_sub(visible));
     }
 
-    /// The sink a take is played on: the one chosen in the Edit box, or the one
-    /// flipctl pinned before the outputs are known.
+    /// The sink a take is played on: the one chosen, or the one flipctl pinned
+    /// before the outputs are known.
     pub fn sink(&self) -> String {
-        self.outputs.get(self.output).map_or_else(pulse::sink, |(name, _)| name.clone())
-    }
-
-    /// The chosen output's label, for its row.
-    pub fn output_label(&self) -> String {
-        self.outputs.get(self.output).map_or_else(|| "Speaker".into(), |(_, label)| label.clone())
+        self.audio.sink()
     }
 
     fn play(&mut self) {
@@ -379,12 +393,11 @@ impl Recorder {
                 self.codec = Some(nodes.gain.is_some());
                 self.gain = nodes.gain;
                 self.control = nodes.conn;
-                let pinned = pulse::sink();
-                self.output = nodes.outputs.iter().position(|(n, _)| *n == pinned).unwrap_or(0);
-                self.outputs = nodes.outputs;
                 self.listen();
             }
         }
+        let changed = self.audio.poll();
+        self.heard(changed);
         if let Some(capture) = self.capture.as_ref() {
             self.level = capture.level().max(self.level * 0.7);
             if self.take.is_some() {
@@ -497,6 +510,14 @@ impl Recorder {
                 let forward = key == Key::Right;
                 if row == Row::Gain {
                     self.adjust_gain(if forward { STEP } else { -STEP });
+                } else if row == Row::Input && self.take.is_none() && self.codec != Some(false) {
+                    if self.audio.input.step(forward) {
+                        self.heard(Changed { input: true, output: false });
+                    }
+                } else if row == Row::Output && self.take.is_none() {
+                    if self.audio.output.step(forward) {
+                        self.heard(Changed { input: false, output: true });
+                    }
                 } else if self.take.is_none() {
                     let total = self.options(row).len();
                     if total > 1 {
@@ -671,6 +692,18 @@ fn labels(list: &[view::Label]) -> ModelRc<Label> {
     ModelRc::new(VecModel::from(list.iter().map(to_label).collect::<Vec<_>>()))
 }
 
+fn audio_row(row: Option<&audio::Row>) -> DeviceRow {
+    row.map_or_else(DeviceRow::default, |r| DeviceRow {
+        y: r.y as f32,
+        title: r.title.as_str().into(),
+        value: r.value.as_str().into(),
+        icon: r.icon,
+        icon_x: r.icon_x as f32,
+        value_x: r.value_x as f32,
+        selected: r.selected,
+    })
+}
+
 fn strings(list: &[&str]) -> ModelRc<slint::SharedString> {
     ModelRc::new(VecModel::from(list.iter().map(|s| (*s).into()).collect::<Vec<_>>()))
 }
@@ -697,6 +730,10 @@ fn apply(ui: &AppWindow, state: &Recorder) {
     )));
     ui.set_selector(s.sel_y.is_some());
     ui.set_sel_y(s.sel_y.unwrap_or(0) as f32);
+    ui.set_show_input(s.input.is_some());
+    ui.set_input(audio_row(s.input.as_ref()));
+    ui.set_show_output(s.output.is_some());
+    ui.set_output(audio_row(s.output.as_ref()));
     ui.set_frames(frames(&s.frames));
     ui.set_labels(labels(&s.labels));
     ui.set_sprites(ModelRc::new(VecModel::from(
