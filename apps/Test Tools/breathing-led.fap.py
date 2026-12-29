@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// flipctl
 # name = "Breathing LED"
-# version = "1.0.1"
+# version = "1.0.2"
 # icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAQ0lEQVR42r1RMRIAIAiC/v9nWpqsTnSQTVTuAACAJCHA5S4ym9vgi4zqJJkq2d7cg7hbXY/zj6z29E3YTXXeI8plH2z16zvZZLuxXwAAAABJRU5ErkJggg=="
 # status = true
 # ///
@@ -89,9 +89,9 @@ COLOUR_ROW, PERIOD_ROW, PEAK_ROW, CURVE_ROW = ROWS - 4, ROWS - 3, ROWS - 2, ROWS
 # It also hands them back, rather than the app doing it. Whoever took the LEDs
 # should be the one to return them: this exits on the pipe closing and on a TERM,
 # and flipctl signals the whole group when an app is closed from the switcher, so a
-# tool that is killed rather than left still lets go of them. Letting go is leaving
-# the triggers at none and writing no more: flipctl draws the LEDs again when an app
-# ends.
+# tool that is killed rather than left still lets go of them. Letting go is turning
+# them off, so Stop leaves no breath frame behind, and leaving the triggers at none:
+# flipctl draws the LEDs again when an app ends.
 WRITER = r"""
 import os, signal, sys
 
@@ -121,6 +121,11 @@ try:
                 held[i] = colour
                 os.pwrite(fd, colour.encode(), 0)
 finally:
+    for fd in fds:
+        try:
+            os.pwrite(fd, b"0 0 0", 0)
+        except OSError:
+            pass
     for name in NAMES:
         try:
             with open(LEDS + name + "/trigger", "w") as f:
