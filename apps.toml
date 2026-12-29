@@ -205,8 +205,9 @@ icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAS0
 name = "USB Audio Bridge"
 path = "USB/usb-audio-bridge-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/usb-audio-bridge-aarch64.fap.AppImage"
-size = 7019016
-sha256 = "319bf454ca65be5b192a8d65cd761ae99796f9725618880cce08812a9f9fad71"
+version = "1.0.0"
+size = 7055880
+sha256 = "09330d3d523c91bb282b96cb2742eb0a8724e8baacb34b2d91f797e3507ccffa"
 icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAOElEQVR42mNgoBb4DwRkacKlEaeBMAlkBeiKUfj/kQBBxch8dA2EbB5gjWT5kexQpTgeKUo5dAEAonW3SayBm2EAAAAASUVORK5CYII="
 
 [[app]]
