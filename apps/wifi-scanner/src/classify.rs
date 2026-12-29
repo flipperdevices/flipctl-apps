@@ -85,16 +85,23 @@ pub fn label(secs: &[&ClientSecond]) -> Label {
         return Label::Idle;
     }
     // Seconds with real traffic, and how steady the downlink is from second to second
-    let busy = secs.iter().filter(|s| s.bytes_down + s.bytes_up > 20_000).count();
+    let busy = secs
+        .iter()
+        .filter(|s| s.bytes_down + s.bytes_up > 20_000)
+        .count();
     let mean_down = down.max(1.0);
-    let spread = (secs.iter().map(|s| (s.bytes_down as f64 - down).powi(2)).sum::<f64>() / n)
+    let spread = (secs
+        .iter()
+        .map(|s| (s.bytes_down as f64 - down).powi(2))
+        .sum::<f64>()
+        / n)
         .sqrt()
         / mean_down;
     let small = |bytes: f64, frames: f64| frames > 0.0 && bytes / frames < 400.0;
     // Gaps between data frames: a call sends every 10..30 ms, steadily
-    let (gaps, gap_sum, gap_sq) = secs
-        .iter()
-        .fold((0u32, 0.0, 0.0), |(g, s, q), x| (g + x.gaps, s + x.gap_sum, q + x.gap_sq));
+    let (gaps, gap_sum, gap_sq) = secs.iter().fold((0u32, 0.0, 0.0), |(g, s, q), x| {
+        (g + x.gaps, s + x.gap_sum, q + x.gap_sq)
+    });
     let regular = gaps > 20 && {
         let mean = gap_sum / f64::from(gaps);
         let var = (gap_sq / f64::from(gaps) - mean * mean).max(0.0);
@@ -155,7 +162,10 @@ mod tests {
 
     #[test]
     fn steady_heavy_downlink_is_a_download_and_lighter_is_streaming() {
-        assert_eq!(of(&[sec(3_000_000, 60_000, 2000, 1000); 5]), Label::Download);
+        assert_eq!(
+            of(&[sec(3_000_000, 60_000, 2000, 1000); 5]),
+            Label::Download
+        );
         let video = [
             sec(900_000, 20_000, 700, 300),
             sec(50_000, 2_000, 40, 20),

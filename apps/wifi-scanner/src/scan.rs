@@ -168,8 +168,10 @@ fn akm(suite: &[u8]) -> Option<&'static str> {
 
 /// The suite lists of an RSN element, or of the old WPA vendor element past its OUI.
 fn suites(n: &mut Network, v: &[u8], rsn: bool) {
-    let u16_at =
-        |at: usize| v.get(at..at + 2).map(|b| usize::from(u16::from_le_bytes([b[0], b[1]])));
+    let u16_at = |at: usize| {
+        v.get(at..at + 2)
+            .map(|b| usize::from(u16::from_le_bytes([b[0], b[1]])))
+    };
     n.group_cipher = v.get(2..6).and_then(cipher);
     let mut at = 6;
     for list in 0..2 {
@@ -178,7 +180,9 @@ fn suites(n: &mut Network, v: &[u8], rsn: bool) {
         for i in 0..count {
             let s = v.get(at + 4 * i..at + 4 * i + 4).unwrap_or(&[]);
             match list {
-                0 => n.ciphers.extend(cipher(s).filter(|c| !n.ciphers.contains(c))),
+                0 => n
+                    .ciphers
+                    .extend(cipher(s).filter(|c| !n.ciphers.contains(c))),
                 _ => n.akm.extend(akm(s).filter(|a| !n.akm.contains(a))),
             }
         }
@@ -210,7 +214,9 @@ fn rnr(n: &mut Network, mut v: &[u8]) {
         let count = usize::from(hdr >> 4 & 0xf) + 1;
         let len = usize::from(hdr >> 8);
         let (class, chan) = (v[2], v[3]);
-        let Some(infos) = v.get(4..4 + count * len) else { return };
+        let Some(infos) = v.get(4..4 + count * len) else {
+            return;
+        };
         // Where the BSS parameters sit, by the length of a TBTT information field
         let params = match len {
             2 => Some(1),
@@ -220,7 +226,9 @@ fn rnr(n: &mut Network, mut v: &[u8]) {
             _ => None,
         };
         for info in infos.chunks_exact(len.max(1)) {
-            let colocated = params.and_then(|p| info.get(p)).is_some_and(|b| b & 0x40 != 0);
+            let colocated = params
+                .and_then(|p| info.get(p))
+                .is_some_and(|b| b & 0x40 != 0);
             if colocated {
                 if !n.colocated.contains(&(class, chan)) {
                     n.colocated.push((class, chan));
@@ -285,7 +293,11 @@ pub fn network(bss: &Bss) -> Network {
     each_ie(&bss.ies, |id, v| match id {
         0 => {
             n.hidden = v.iter().all(|b| *b == 0);
-            n.ssid = if n.hidden { String::new() } else { String::from_utf8_lossy(v).into_owned() };
+            n.ssid = if n.hidden {
+                String::new()
+            } else {
+                String::from_utf8_lossy(v).into_owned()
+            };
         }
         1 | 50 => ofdm |= v.iter().any(|r| !matches!(r & 0x7f, 2 | 4 | 11 | 22)),
         5 if v.len() >= 2 => n.dtim = Some(v[1]),
@@ -354,7 +366,9 @@ pub fn network(bss: &Bss) -> Network {
         192 if v.len() >= 3 => vht = Some((v[0], v[1], v[2])),
         255 if v.len() >= 20 && v[0] == 35 => {
             he_on = true;
-            n.streams = n.streams.max(map_streams(u16::from_le_bytes([v[18], v[19]])));
+            n.streams = n
+                .streams
+                .max(map_streams(u16::from_le_bytes([v[18], v[19]])));
         }
         255 if !v.is_empty() && v[0] == 108 => eht = true,
         255 if v.len() >= 7 && v[0] == 36 => {
@@ -375,7 +389,10 @@ pub fn network(bss: &Bss) -> Network {
     });
     n.security = if rsn {
         let sae = n.akm.iter().any(|a| a.ends_with("SAE"));
-        let older = n.akm.iter().any(|a| a.ends_with("PSK") || a.ends_with("EAP"));
+        let older = n
+            .akm
+            .iter()
+            .any(|a| a.ends_with("PSK") || a.ends_with("EAP"));
         match (sae, older) {
             _ if n.akm == ["OWE"] => Security::Owe,
             (true, true) => Security::Wpa2Wpa3,
@@ -400,8 +417,15 @@ pub fn network(bss: &Bss) -> Network {
     };
     n.device = ident::from_ies(&bss.ies);
     // A MikroTik's radio name is its MAC until someone names it
-    let own = n.bssid.iter().map(|b| format!("{b:02X}")).collect::<String>();
-    n.ap_name = n.ap_name.take().filter(|name| !name.eq_ignore_ascii_case(&own));
+    let own = n
+        .bssid
+        .iter()
+        .map(|b| format!("{b:02X}"))
+        .collect::<String>();
+    n.ap_name = n
+        .ap_name
+        .take()
+        .filter(|name| !name.eq_ignore_ascii_case(&own));
     n.streams = n.streams.max(1);
     widths(&mut n, ht, vht, he6);
     n.max_rate = max_rate(n.protocol, n.width, n.streams);
@@ -459,7 +483,13 @@ mod tests {
     use super::*;
 
     fn bss(freq: u32, ies: &[u8]) -> Bss {
-        Bss { bssid: [1, 2, 3, 4, 5, 6], freq, signal: -50, ies: ies.to_vec(), ..Bss::default() }
+        Bss {
+            bssid: [1, 2, 3, 4, 5, 6],
+            freq,
+            signal: -50,
+            ies: ies.to_vec(),
+            ..Bss::default()
+        }
     }
 
     #[test]
@@ -477,7 +507,9 @@ mod tests {
 
     #[test]
     fn a_40_mhz_2ghz_network_below() {
-        let ies = [61, 22, 6, 0x07, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+        let ies = [
+            61, 22, 6, 0x07, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        ];
         let n = network(&bss(2437, &ies));
         assert_eq!((n.channel(), n.width, n.center), (6, 40, 2427));
     }
@@ -532,6 +564,9 @@ mod tests {
         v[1] = (v.len() - 2) as u8;
         assert_eq!(network(&bss(2412, &v)).ap_name, None);
         v[20..32].copy_from_slice(b"Hall-AP-2\0\0\0");
-        assert_eq!(network(&bss(2412, &v)).ap_name.as_deref(), Some("Hall-AP-2"));
+        assert_eq!(
+            network(&bss(2412, &v)).ap_name.as_deref(),
+            Some("Hall-AP-2")
+        );
     }
 }

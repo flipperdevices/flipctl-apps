@@ -19,8 +19,12 @@ pub fn preload() {
 fn parse(text: &'static str) -> HashMap<[u8; 3], &'static str> {
     let mut out = HashMap::new();
     for line in text.lines() {
-        let Some((hex, name)) = line.split_once('\t') else { continue };
-        let Ok(v) = u32::from_str_radix(hex, 16) else { continue };
+        let Some((hex, name)) = line.split_once('\t') else {
+            continue;
+        };
+        let Ok(v) = u32::from_str_radix(hex, 16) else {
+            continue;
+        };
         if hex.len() == 6 {
             out.insert([(v >> 16) as u8, (v >> 8) as u8, v as u8], name);
         }

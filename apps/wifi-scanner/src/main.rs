@@ -47,7 +47,12 @@ use watch::{Scanner, State, Watch};
 /// How often the list asks for a fresh scan while it is shown.
 const RESCAN: Duration = Duration::from_secs(10);
 /// The actions menu, top to bottom.
-const ACTIONS: [&str; 4] = ["Analyze Traffic", "Details", "Security Advice", "Scan Again"];
+const ACTIONS: [&str; 4] = [
+    "Analyze Traffic",
+    "Details",
+    "Security Advice",
+    "Scan Again",
+];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum View {
@@ -157,7 +162,10 @@ impl Wifi {
 
     /// The cursor's row, and its network.
     fn selected(&self, nets: &[Network]) -> (usize, Option<Network>) {
-        let at = self.picked_net.and_then(|b| nets.iter().position(|n| n.bssid == b)).unwrap_or(0);
+        let at = self
+            .picked_net
+            .and_then(|b| nets.iter().position(|n| n.bssid == b))
+            .unwrap_or(0);
         (at, nets.get(at).cloned())
     }
 
@@ -169,7 +177,9 @@ impl Wifi {
     /// A client by its LAN name, else the name it gives itself, else nothing.
     fn own_name(&self, m: Option<&Model>, mac: &Mac) -> Option<String> {
         self.lan.get(mac).name.or_else(|| {
-            m.and_then(|m| m.idents.get(mac)).map(|i| i.name.clone()).filter(|n| !n.is_empty())
+            m.and_then(|m| m.idents.get(mac))
+                .map(|i| i.name.clone())
+                .filter(|n| !n.is_empty())
         })
     }
 
@@ -179,7 +189,9 @@ impl Wifi {
     }
 
     fn scanning(&self) -> bool {
-        self.scanner.scanning.load(std::sync::atomic::Ordering::SeqCst)
+        self.scanner
+            .scanning
+            .load(std::sync::atomic::Ordering::SeqCst)
     }
 
     fn status(&self, count: usize) -> String {
@@ -219,7 +231,9 @@ impl Wifi {
         let ground = probe.get(0, 0);
         let bar = theme::metric::STATUS_BAR_H as u16;
         let over = flipctl_app::overlay(&shown, |x, y| y < bar && probe.get(x, y) != ground);
-        Page::canvas(flipctl_app::picture(&shown), vec![]).dim_status(dim).over_status(over)
+        Page::canvas(flipctl_app::picture(&shown), vec![])
+            .dim_status(dim)
+            .over_status(over)
     }
 
     /// Locate `who` on the watched network, coming back to `back`.
@@ -235,7 +249,9 @@ impl Wifi {
     }
 
     fn analyze(&mut self) -> View {
-        let Some(net) = self.net() else { return self.view };
+        let Some(net) = self.net() else {
+            return self.view;
+        };
         self.remember();
         self.watch = Some(Watch::start(net));
         View::Traffic
@@ -300,9 +316,11 @@ impl Wifi {
             }
         }
         let d = &n.device;
-        for (label, value) in
-            [("Device Name", &d.name), ("Manufacturer", &d.manufacturer), ("Model", &d.model)]
-        {
+        for (label, value) in [
+            ("Device Name", &d.name),
+            ("Manufacturer", &d.manufacturer),
+            ("Model", &d.model),
+        ] {
             if !value.is_empty() {
                 rows.push(pair(label, fit(&ascii(value), 150)));
             }
@@ -311,7 +329,10 @@ impl Wifi {
             rows.push(pair("Device Type", kind));
         }
         rows.push(rule());
-        rows.push(pair("Clients", n.stations.map_or("-".into(), |s| s.to_string())));
+        rows.push(pair(
+            "Clients",
+            n.stations.map_or("-".into(), |s| s.to_string()),
+        ));
         if let Some(load) = n.load {
             let pct = u32::from(load) * 100 / 255;
             rows.push(gauge("Channel Load", format!("{pct}%"), pct as i32));
@@ -320,7 +341,12 @@ impl Wifi {
             rows.push(pair("Country", cc.clone()));
         }
         let mut roaming: Vec<&str> = Vec::new();
-        for (on, name) in [(n.rrm, "11k"), (n.btm, "11v"), (n.ft, "11r"), (n.mbo, "MBO")] {
+        for (on, name) in [
+            (n.rrm, "11k"),
+            (n.btm, "11v"),
+            (n.ft, "11r"),
+            (n.mbo, "MBO"),
+        ] {
             if on {
                 roaming.push(name);
             }
@@ -422,19 +448,32 @@ impl Wifi {
             State::Failed(why) => rows.push(pair("State", fit(&ascii(&why), 150))),
         }
         let share = m.avg(|s| f64::from(s.bss_air)) / 1e4;
-        rows.push(gauge("Airtime", format!("{share:.0}%"), share.round() as i32));
+        rows.push(gauge(
+            "Airtime",
+            format!("{share:.0}%"),
+            share.round() as i32,
+        ));
         match m.busy() {
-            Some(busy) => {
-                rows.push(gauge("Channel Busy", format!("{busy:.0}%"), busy.round() as i32))
-            }
+            Some(busy) => rows.push(gauge(
+                "Channel Busy",
+                format!("{busy:.0}%"),
+                busy.round() as i32,
+            )),
             None => {
                 let heard = m.avg(|s| f64::from(s.air)) / 1e4;
-                rows.push(gauge("Channel Used", format!("{heard:.0}%"), heard.round() as i32));
+                rows.push(gauge(
+                    "Channel Used",
+                    format!("{heard:.0}%"),
+                    heard.round() as i32,
+                ));
             }
         }
         rows.push(pair("Down", rate(m.avg(|s| s.down as f64))));
         rows.push(pair("Up", rate(m.avg(|s| s.up as f64))));
-        rows.push(pair("Clients", format!("{} active, {} seen", m.active(), m.clients.len())));
+        rows.push(pair(
+            "Clients",
+            format!("{} active, {} seen", m.active(), m.clients.len()),
+        ));
         rows.push(
             pair(
                 "Frames/s",
@@ -447,9 +486,19 @@ impl Wifi {
             .dim(),
         );
         rows.push(
-            pair("AP Signal", m.ap_signal.map_or("-".into(), |s| format!("{s:.0} dBm"))).dim(),
+            pair(
+                "AP Signal",
+                m.ap_signal.map_or("-".into(), |s| format!("{s:.0} dBm")),
+            )
+            .dim(),
         );
-        rows.push(pair("Beacons/s", format!("{:.0}", m.avg(|s| f64::from(s.beacons)))).dim());
+        rows.push(
+            pair(
+                "Beacons/s",
+                format!("{:.0}", m.avg(|s| f64::from(s.beacons))),
+            )
+            .dim(),
+        );
         let ours = m.avg(|s| f64::from(s.bss_air));
         if ours > 0.0 {
             let bad = 100.0 * m.avg(|s| f64::from(s.bad_bss_air)) / ours;
@@ -490,8 +539,9 @@ impl Wifi {
                     (None, None) if dot11::is_local(mac) => dot11::fmt(mac),
                     (None, None) => format!("{} {}", vendor(mac), dot11::fmt(mac)),
                 };
-                let mut it =
-                    item(fit(&ascii(&label), 132)).status(status).icon(icons::for_kind(who.kind));
+                let mut it = item(fit(&ascii(&label), 132))
+                    .status(status)
+                    .icon(icons::for_kind(who.kind));
                 if dot11::is_local(mac) {
                     it = it.tag("R");
                 }
@@ -514,13 +564,22 @@ impl Wifi {
         if self.own_name(Some(m), mac).is_some() {
             rows.push(pair("MAC", dot11::fmt(mac)));
         }
-        let maker =
-            (!dot11::is_local(mac)).then(|| oui::vendor([mac[0], mac[1], mac[2]])).flatten();
-        let vendor = if dot11::is_local(mac) { "random MAC" } else { maker.unwrap_or("-") };
+        let maker = (!dot11::is_local(mac))
+            .then(|| oui::vendor([mac[0], mac[1], mac[2]]))
+            .flatten();
+        let vendor = if dot11::is_local(mac) {
+            "random MAC"
+        } else {
+            maker.unwrap_or("-")
+        };
         rows.push(pair("Vendor", fit(&ascii(vendor), 150)));
         let who = identify(m, mac);
         if let Some(kind) = who.kind {
-            let kind = if who.guessed { format!("{kind}, guessed") } else { kind.to_string() };
+            let kind = if who.guessed {
+                format!("{kind}, guessed")
+            } else {
+                kind.to_string()
+            };
             rows.push(pair("Type", fit(&ascii(&kind), 150)));
         }
         let model = [said.manufacturer.as_str(), said.model.as_str()].join(" ");
@@ -532,9 +591,16 @@ impl Wifi {
         if let Some(p) = said.platform {
             rows.push(pair("Platform", p));
         }
-        rows.push(pair("Signal", c.signal.map_or("-".into(), |s| format!("{s:.0} dBm"))));
+        rows.push(pair(
+            "Signal",
+            c.signal.map_or("-".into(), |s| format!("{s:.0} dBm")),
+        ));
         let share = c.avg(|s| f64::from(s.air)) / 1e4;
-        rows.push(gauge("Airtime", format!("{share:.0}%"), share.round() as i32));
+        rows.push(gauge(
+            "Airtime",
+            format!("{share:.0}%"),
+            share.round() as i32,
+        ));
         rows.push(pair("Down", rate(c.avg(|s| s.bytes_down as f64))));
         rows.push(pair("Up", rate(c.avg(|s| s.bytes_up as f64))));
         rows.push(pair("Activity", c.activity.shown.name()));
@@ -565,7 +631,15 @@ impl Wifi {
         );
         let phy = c.down.or(c.up).map(|l| l.rate).unwrap_or(0.0);
         rows.push(
-            pair("PHY Rate", if phy > 0.0 { format!("{phy:.0} Mbit/s") } else { "-".into() }).dim(),
+            pair(
+                "PHY Rate",
+                if phy > 0.0 {
+                    format!("{phy:.0} Mbit/s")
+                } else {
+                    "-".into()
+                },
+            )
+            .dim(),
         );
         rows.push(
             pair(
@@ -594,7 +668,11 @@ impl Wifi {
             if !f.is_empty() {
                 rows.push(pair("Features", f.join(" ")).dim());
             }
-            let chips: Vec<&str> = caps.vendors.iter().filter_map(|o| oui::vendor(*o)).collect();
+            let chips: Vec<&str> = caps
+                .vendors
+                .iter()
+                .filter_map(|o| oui::vendor(*o))
+                .collect();
             if !chips.is_empty() {
                 rows.push(pair("Chip", fit(&ascii(&chips.join(", ")), 150)).dim());
             }
@@ -620,7 +698,11 @@ impl Wifi {
             rows.push(pair("Last Event", fit(&format!("{what}, {at}s ago"), 150)).dim());
         }
         rows.push(
-            pair("Last Seen", format!("{}s ago", m.now.saturating_sub(c.seen) / 1_000_000)).dim(),
+            pair(
+                "Last Seen",
+                format!("{}s ago", m.now.saturating_sub(c.seen) / 1_000_000),
+            )
+            .dim(),
         );
         Page::detail(rows).fit_gauges().id("client")
     }
@@ -692,7 +774,9 @@ impl App for Wifi {
             }
             _ => {}
         }
-        let Some(w) = self.watch.as_ref() else { return empty() };
+        let Some(w) = self.watch.as_ref() else {
+            return empty();
+        };
         if self.view == View::Traffic {
             return self.traffic(w);
         }
@@ -883,8 +967,11 @@ impl App for Wifi {
             b.set(self.steady.update(dbm).map(locate::level));
         }
         if self.view == View::Clients {
-            let order =
-                self.watch.as_ref().map(|w| w.model.lock().unwrap().listed()).unwrap_or_default();
+            let order = self
+                .watch
+                .as_ref()
+                .map(|w| w.model.lock().unwrap().listed())
+                .unwrap_or_default();
             let under = self.listed.get(ui.selected()).copied();
             if let Some(at) = under.and_then(|mac| order.iter().position(|o| *o == mac)) {
                 if at != ui.selected() {
@@ -926,7 +1013,11 @@ fn row_of(n: &Network) -> ui::Row {
         lock: n.security != Security::Open,
         pill: n.security.name().into(),
         warn: weak(n),
-        note: if n.security == Security::Open { String::new() } else { note },
+        note: if n.security == Security::Open {
+            String::new()
+        } else {
+            note
+        },
     }
 }
 
@@ -970,7 +1061,11 @@ fn card_of(n: &Network) -> ui::Card {
             r("Protocol:", n.protocol.to_string(), false),
             r("BSSID:", dot11::fmt(&n.bssid), false),
             r("Vendor:", vendor(&n.bssid), false),
-            r("Clients:", n.stations.map_or("-".into(), |s| s.to_string()), false),
+            r(
+                "Clients:",
+                n.stations.map_or("-".into(), |s| s.to_string()),
+                false,
+            ),
         ],
     }
 }
@@ -1042,7 +1137,9 @@ fn identify(m: &Model, mac: &Mac) -> Who {
     let c = m.clients.get(mac);
     let table = ident::known(c.and_then(|c| c.print), m.probe_prints.get(mac).copied());
     let said = m.idents.get(mac).and_then(|i| i.kind);
-    let maker = (!dot11::is_local(mac)).then(|| oui::vendor([mac[0], mac[1], mac[2]])).flatten();
+    let maker = (!dot11::is_local(mac))
+        .then(|| oui::vendor([mac[0], mac[1], mac[2]]))
+        .flatten();
     let guess = ident::guess(c.and_then(|c| c.caps.as_ref()), maker, dot11::is_local(mac));
     let kind = said.or(table.map(|(_, k)| k));
     Who {
@@ -1108,7 +1205,11 @@ fn venue_name(group: u8) -> Option<&'static str> {
 /// EasyMesh roles: backhaul to a parent, backhaul for children, clients.
 fn mesh_role(bits: u8) -> String {
     let mut roles = Vec::new();
-    for (bit, name) in [(0x20, "Fronthaul"), (0x40, "Backhaul"), (0x80, "Backhaul Client")] {
+    for (bit, name) in [
+        (0x20, "Fronthaul"),
+        (0x40, "Backhaul"),
+        (0x80, "Backhaul Client"),
+    ] {
         if bits & bit != 0 {
             roles.push(name);
         }
@@ -1161,7 +1262,9 @@ fn fit_name(t: &str, budget: i32) -> String {
 
 /// Printable ASCII only: the panel's fonts have nothing else.
 fn ascii(s: &str) -> String {
-    s.chars().map(|c| if (' '..='~').contains(&c) { c } else { '?' }).collect()
+    s.chars()
+        .map(|c| if (' '..='~').contains(&c) { c } else { '?' })
+        .collect()
 }
 
 /// Bytes a second as a rate, in kbit/s below a megabit.
@@ -1206,17 +1309,32 @@ fn link(l: model::Link) -> String {
 }
 
 fn retries(c: &Client) -> String {
-    let share =
-        |r: f64, d: f64| if d > 0.0 { format!("{:.0}%", 100.0 * r / d) } else { "-".into() };
-    let (rd, dd) = (c.avg(|s| f64::from(s.retries_down)), c.avg(|s| f64::from(s.data_down)));
-    let (ru, du) = (c.avg(|s| f64::from(s.retries_up)), c.avg(|s| f64::from(s.data_up)));
+    let share = |r: f64, d: f64| {
+        if d > 0.0 {
+            format!("{:.0}%", 100.0 * r / d)
+        } else {
+            "-".into()
+        }
+    };
+    let (rd, dd) = (
+        c.avg(|s| f64::from(s.retries_down)),
+        c.avg(|s| f64::from(s.data_down)),
+    );
+    let (ru, du) = (
+        c.avg(|s| f64::from(s.retries_up)),
+        c.avg(|s| f64::from(s.data_up)),
+    );
     format!("{} down, {} up", share(rd, dd), share(ru, du))
 }
 
 fn power_save(c: &Client) -> String {
     let n = c.secs.len().min(WINDOW * 6);
     let asleep: u64 = c.recent(n).map(|s| s.asleep).sum();
-    let share = if n > 0 { 100 * asleep / (n as u64 * 1_000_000) } else { 0 };
+    let share = if n > 0 {
+        100 * asleep / (n as u64 * 1_000_000)
+    } else {
+        0
+    };
     let now = if c.asleep() { "Asleep" } else { "Awake" };
     format!("{now}, {share}% asleep")
 }
@@ -1292,8 +1410,16 @@ mod tests {
         m.now = at;
         // More clients, one of each way of telling what it is
         let kinds: [(Mac, Option<&str>, Option<&'static str>); 5] = [
-            ([0x3c, 0x28, 0x6d, 0x11, 0x22, 0x33], Some("Pixel 8"), Some("Phone")),
-            ([0x30, 0x24, 0xa9, 0x81, 0x98, 0xcd], Some("HP M15 LaserJet"), Some("Printer")),
+            (
+                [0x3c, 0x28, 0x6d, 0x11, 0x22, 0x33],
+                Some("Pixel 8"),
+                Some("Phone"),
+            ),
+            (
+                [0x30, 0x24, 0xa9, 0x81, 0x98, 0xcd],
+                Some("HP M15 LaserJet"),
+                Some("Printer"),
+            ),
             ([0xb0, 0x60, 0x88, 0x18, 0xd1, 0xfc], None, Some("Laptop")),
             ([0x24, 0x0a, 0xc4, 0x5e, 0x10, 0x07], None, None),
             ([0xde, 0x11, 0x4b, 0x52, 0x55, 0x01], None, None),
@@ -1308,8 +1434,11 @@ mod tests {
             let mut c = Client::default();
             (c.first, c.seen, c.caps) = (1 + i as u64, at, caps);
             m.clients.insert(mac, c);
-            let said =
-                ident::Ident { name: name.unwrap_or_default().into(), kind, ..Default::default() };
+            let said = ident::Ident {
+                name: name.unwrap_or_default().into(),
+                kind,
+                ..Default::default()
+            };
             if !said.is_empty() {
                 m.idents.insert(mac, said);
             }
@@ -1321,7 +1450,10 @@ mod tests {
     fn design_net() -> Network {
         Network {
             security: Security::Wep,
-            wps: Some(scan::Wps { configured: true, ..Default::default() }),
+            wps: Some(scan::Wps {
+                configured: true,
+                ..Default::default()
+            }),
             protocol: "802.11g",
             stations: Some(3),
             streams: 1,
@@ -1398,7 +1530,11 @@ mod tests {
     }
 
     fn shot(name: &str, view: View) -> Vec<u8> {
-        let status = Status { battery: 76, ethernet: Ethernet::Real, ..Status::default() };
+        let status = Status {
+            battery: 76,
+            ethernet: Ethernet::Real,
+            ..Status::default()
+        };
         let frame = flipctl_pages::shot(app_on(view), status);
         if std::env::var_os("WIFI_RENDER").is_some() {
             let path = std::path::Path::new("target/render").join(format!("{name}.png"));
@@ -1412,13 +1548,22 @@ mod tests {
     fn the_empty_list_says_it_is_scanning() {
         let app = app_on(View::List);
         app.scanner.nets.lock().unwrap().clear();
-        app.scanner.scanning.store(true, std::sync::atomic::Ordering::SeqCst);
-        let status = Status { battery: 76, ethernet: Ethernet::Real, ..Status::default() };
+        app.scanner
+            .scanning
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+        let status = Status {
+            battery: 76,
+            ethernet: Ethernet::Real,
+            ..Status::default()
+        };
         let frame = flipctl_pages::shot(app, status);
         if std::env::var_os("WIFI_RENDER").is_some() {
             flipctl_app::render::save(std::path::Path::new("target/render/list-empty.png"), &frame);
         }
-        let inked = frame[70 * 256..82 * 256].iter().filter(|p| **p == 0).count();
+        let inked = frame[70 * 256..82 * 256]
+            .iter()
+            .filter(|p| **p == 0)
+            .count();
         assert!(inked > 20, "no text where the list would be");
     }
 
@@ -1480,7 +1625,9 @@ mod tests {
     #[test]
     #[ignore]
     fn pcap_report() {
-        let Ok(path) = std::env::var("WIFI_PCAP") else { return };
+        let Ok(path) = std::env::var("WIFI_PCAP") else {
+            return;
+        };
         let b = std::fs::read(path).unwrap();
         let mut at = 24;
         let mut seen = std::collections::BTreeSet::new();
@@ -1488,7 +1635,9 @@ mod tests {
             let n = u32::from_le_bytes(b[at + 8..at + 12].try_into().unwrap()) as usize;
             let f = &b[at + 16..at + 16 + n];
             at += 16 + n;
-            let Some(phy) = radiotap::parse(f) else { continue };
+            let Some(phy) = radiotap::parse(f) else {
+                continue;
+            };
             if phy.flags & radiotap::FLAG_BAD_FCS != 0 {
                 continue;
             }
@@ -1496,7 +1645,9 @@ mod tests {
             if phy.flags & radiotap::FLAG_FCS != 0 {
                 body = &body[..body.len().saturating_sub(4)];
             }
-            let Some(h) = dot11::header(body) else { continue };
+            let Some(h) = dot11::header(body) else {
+                continue;
+            };
             if h.kind != dot11::MGMT {
                 continue;
             }

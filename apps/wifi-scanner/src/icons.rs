@@ -277,6 +277,9 @@ pub fn known(kind: &str) -> bool {
 pub fn for_kind(kind: Option<&str>) -> slint::Image {
     let rows = art(kind);
     MADE.with(|m| {
-        m.borrow_mut().entry(rows.as_ptr() as usize).or_insert_with(|| icon(rows)).clone()
+        m.borrow_mut()
+            .entry(rows.as_ptr() as usize)
+            .or_insert_with(|| icon(rows))
+            .clone()
     })
 }

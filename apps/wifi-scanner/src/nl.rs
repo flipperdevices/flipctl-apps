@@ -7,7 +7,7 @@
 use std::io;
 use std::time::Duration;
 
-use flipper_ui::netlink::{
+use flipper_sys::netlink::{
     self, each_attr, Socket, GENERIC, NLMSG_DONE, NLMSG_ERROR, NLMSG_HDR, NLM_F_DUMP, ROUTE,
 };
 
@@ -57,11 +57,13 @@ const SURVEY_TIME_BUSY: u16 = 5;
 const REPLY: Duration = Duration::from_secs(2);
 
 fn u32_of(v: &[u8]) -> Option<u32> {
-    v.get(..4).map(|b| u32::from_ne_bytes(b.try_into().expect("4 bytes")))
+    v.get(..4)
+        .map(|b| u32::from_ne_bytes(b.try_into().expect("4 bytes")))
 }
 
 fn u64_of(v: &[u8]) -> Option<u64> {
-    v.get(..8).map(|b| u64::from_ne_bytes(b.try_into().expect("8 bytes")))
+    v.get(..8)
+        .map(|b| u64::from_ne_bytes(b.try_into().expect("8 bytes")))
 }
 
 /// Read until DONE, an error or an ACK, handing each message's payload to `visit`.
@@ -81,8 +83,9 @@ fn read_all(socket: &Socket, mut visit: impl FnMut(&[u8])) -> io::Result<()> {
             match kind {
                 NLMSG_DONE => return Ok(()),
                 NLMSG_ERROR => {
-                    let errno =
-                        body.get(..4).map_or(0, |e| i32::from_ne_bytes(e.try_into().expect("4")));
+                    let errno = body
+                        .get(..4)
+                        .map_or(0, |e| i32::from_ne_bytes(e.try_into().expect("4")));
                     return if errno == 0 {
                         Ok(())
                     } else {
@@ -136,7 +139,12 @@ impl Nl80211 {
         attrs: &[(u16, &[u8])],
         visit: impl FnMut(&[u8]),
     ) -> io::Result<()> {
-        self.socket.send(&netlink::message(self.family, flags, &[cmd, 0, 0, 0], attrs))?;
+        self.socket.send(&netlink::message(
+            self.family,
+            flags,
+            &[cmd, 0, 0, 0],
+            attrs,
+        ))?;
         read_all(&self.socket, visit)
     }
 

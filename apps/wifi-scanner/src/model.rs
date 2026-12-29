@@ -130,7 +130,11 @@ pub struct Client {
 
 impl Client {
     fn new(at: u64) -> Self {
-        Self { first: at, seen: at, ..Self::default() }
+        Self {
+            first: at,
+            seen: at,
+            ..Self::default()
+        }
     }
 
     /// The last `n` whole seconds, newest last.
@@ -218,14 +222,21 @@ fn ema(old: Option<f32>, new: f32) -> Option<f32> {
 
 impl Model {
     pub fn new(bssid: Mac) -> Self {
-        Self { bssid, ..Self::default() }
+        Self {
+            bssid,
+            ..Self::default()
+        }
     }
 
     fn event(&mut self, who: Mac, kind: EventKind) {
         if self.events.len() == EVENTS {
             self.events.pop_front();
         }
-        self.events.push_back(Event { at: self.now, who, kind });
+        self.events.push_back(Event {
+            at: self.now,
+            who,
+            kind,
+        });
     }
 
     fn client(&mut self, who: Mac) -> &mut Client {
@@ -236,7 +247,9 @@ impl Model {
     /// One captured frame: the capture clock, its length on air, and what was kept of it.
     pub fn frame(&mut self, at: u64, len: usize, data: &[u8]) {
         self.now = self.now.max(at);
-        let Some(phy) = radiotap::parse(data) else { return };
+        let Some(phy) = radiotap::parse(data) else {
+            return;
+        };
         let mut size = len.saturating_sub(phy.len);
         let mut body = &data[phy.len.min(data.len())..];
         if phy.flags & radiotap::FLAG_FCS != 0 {
@@ -248,10 +261,18 @@ impl Model {
         if size < 10 || body.len() < 10 {
             return;
         }
-        let preamble =
-            if phy.ampdu.is_some() && phy.ampdu == self.last_ampdu { 0.0 } else { phy.preamble };
+        let preamble = if phy.ampdu.is_some() && phy.ampdu == self.last_ampdu {
+            0.0
+        } else {
+            phy.preamble
+        };
         self.last_ampdu = phy.ampdu;
-        let air = preamble + if phy.rate > 0.0 { size as f32 * 8.0 / phy.rate } else { 0.0 };
+        let air = preamble
+            + if phy.rate > 0.0 {
+                size as f32 * 8.0 / phy.rate
+            } else {
+                0.0
+            };
         self.cur.air += air;
         self.cur.frames += 1;
         let Some(h) = dot11::header(body) else { return };
@@ -289,13 +310,19 @@ impl Model {
     /// address matching the target's exactly is all but impossible. At a weak signal
     /// those are many of the frames, and leaving them out starved the reading.
     fn sample(&mut self, h: &Header, phy: &Phy) {
-        let (Some(t), Some(dbm)) = (self.target, phy.signal) else { return };
+        let (Some(t), Some(dbm)) = (self.target, phy.signal) else {
+            return;
+        };
         // An AP by its beacons and probe responses only: sent at one power and rate,
         // where its data frames vary by several dB with the rate they are sent at
         let beacon = h.kind == dot11::MGMT && matches!(h.sub, dot11::BEACON | dot11::PROBE_RESP);
         if h.a2 == Some(t) && (t != self.bssid || beacon) {
             self.samples.push_back((self.now, dbm));
-            while self.samples.front().is_some_and(|(at, _)| self.now - at > LOCATE_US) {
+            while self
+                .samples
+                .front()
+                .is_some_and(|(at, _)| self.now - at > LOCATE_US)
+            {
                 self.samples.pop_front();
             }
         }
@@ -361,7 +388,9 @@ impl Model {
                 self.cur.frames_down += 1;
             }
         }
-        let Some(who) = who.filter(|w| !dot11::is_group(w) && *w != b) else { return };
+        let Some(who) = who.filter(|w| !dot11::is_group(w) && *w != b) else {
+            return;
+        };
         // A station only joins the list by data or by associating: every AP answers a
         // scanning phone's probes, and that does not make it anyone's client
         let joins = data || (h.kind == dot11::MGMT && h.sub <= dot11::REASSOC_RESP);
@@ -452,7 +481,9 @@ impl Model {
         };
         match h.sub {
             dot11::PROBE_REQ => {
-                let Some(sta) = h.a2.filter(|s| !dot11::is_group(s)) else { return };
+                let Some(sta) = h.a2.filter(|s| !dot11::is_group(s)) else {
+                    return;
+                };
                 if self.idents.len() >= PROBERS && !self.idents.contains_key(&sta) {
                     return;
                 }
@@ -510,16 +541,25 @@ impl Model {
                     None => EventKind::Joined,
                 };
                 // An AP resends a response the station did not acknowledge
-                if !self
-                    .repeated(sta, |k| matches!(k, EventKind::Joined | EventKind::RoamedIn { .. }))
-                {
+                if !self.repeated(sta, |k| {
+                    matches!(k, EventKind::Joined | EventKind::RoamedIn { .. })
+                }) {
                     self.event(sta, kind);
                 }
             }
             dot11::DEAUTH | dot11::DISASSOC if to_ap || from_ap => {
-                let Some(sta) = station.filter(|s| !dot11::is_group(s)) else { return };
-                let reason = if h.protected { None } else { dot11::reason(body) };
-                let left = EventKind::Left { by_ap: from_ap, reason };
+                let Some(sta) = station.filter(|s| !dot11::is_group(s)) else {
+                    return;
+                };
+                let reason = if h.protected {
+                    None
+                } else {
+                    dot11::reason(body)
+                };
+                let left = EventKind::Left {
+                    by_ap: from_ap,
+                    reason,
+                };
                 // A deauth is often sent twice, and both ways
                 if !self.repeated(sta, |k| matches!(k, EventKind::Left { .. })) {
                     self.event(sta, left);
@@ -586,7 +626,8 @@ impl Model {
             self.clients.get_mut(&who).expect("listed").quiet = true;
             self.event(who, EventKind::Quiet);
         }
-        self.clients.retain(|_, c| now.saturating_sub(c.seen) < FORGET_US);
+        self.clients
+            .retain(|_, c| now.saturating_sub(c.seen) < FORGET_US);
     }
 
     /// A network field averaged over the window.
@@ -595,7 +636,12 @@ impl Model {
         if n == 0 {
             return 0.0;
         }
-        self.secs.iter().skip(self.secs.len() - n).map(f).sum::<f64>() / n as f64
+        self.secs
+            .iter()
+            .skip(self.secs.len() - n)
+            .map(f)
+            .sum::<f64>()
+            / n as f64
     }
 
     /// The last busy share the survey gave.
@@ -729,7 +775,10 @@ pub mod tests {
             vec![
                 EventKind::Heard { again: false },
                 EventKind::RoamedIn { from: other },
-                EventKind::Left { by_ap: true, reason: Some(3) }
+                EventKind::Left {
+                    by_ap: true,
+                    reason: Some(3)
+                }
             ]
         );
         assert!(m.clients[&STA].caps.is_some());
@@ -777,7 +826,11 @@ pub mod tests {
     fn a_scanning_station_is_nobodys_client() {
         let mut m = Model::new(AP);
         // Its probe and the AP's answer
-        feed(&mut m, 1, &mgmt(dot11::PROBE_REQ, GROUP, STA, GROUP, &[0, 0]));
+        feed(
+            &mut m,
+            1,
+            &mgmt(dot11::PROBE_REQ, GROUP, STA, GROUP, &[0, 0]),
+        );
         feed(&mut m, 2, &mgmt(5, STA, AP, AP, &[0; 12]));
         assert!(m.clients.is_empty());
         feed(&mut m, 3, &data(true, 0, 10, 0));
@@ -793,7 +846,11 @@ pub mod tests {
         feed(&mut m, 1, &mgmt(dot11::PROBE_RESP, STA, AP, AP, &resp));
         resp.truncate(12);
         resp.extend_from_slice(&[0, 4, b'B', b'a', b'r', b'n']);
-        feed(&mut m, 2, &mgmt(dot11::PROBE_RESP, STA, other, other, &resp));
+        feed(
+            &mut m,
+            2,
+            &mgmt(dot11::PROBE_RESP, STA, other, other, &resp),
+        );
         assert_eq!(m.ssid, None, "an empty name, and another AP's");
         feed(&mut m, 3, &mgmt(dot11::PROBE_RESP, STA, AP, AP, &resp));
         assert_eq!(m.ssid.as_deref(), Some("Barn"));
@@ -807,9 +864,17 @@ pub mod tests {
     fn the_list_keeps_the_order_clients_were_heard_in() {
         let mut m = Model::new(AP);
         feed(&mut m, 1, &data(true, 0, 10, 0));
-        feed(&mut m, 2, &mgmt(dot11::ASSOC_REQ, AP, PEER, AP, &[0, 0, 10, 0]));
+        feed(
+            &mut m,
+            2,
+            &mgmt(dot11::ASSOC_REQ, AP, PEER, AP, &[0, 0, 10, 0]),
+        );
         for at in 3..50 {
-            feed(&mut m, at, &mgmt(dot11::ASSOC_REQ, AP, PEER, AP, &[0, 0, 10, 0]));
+            feed(
+                &mut m,
+                at,
+                &mgmt(dot11::ASSOC_REQ, AP, PEER, AP, &[0, 0, 10, 0]),
+            );
         }
         assert_eq!(m.listed(), vec![STA, PEER]);
         assert_eq!(m.clients[&PEER].caps.as_ref().map(|c| c.listen), Some(10));

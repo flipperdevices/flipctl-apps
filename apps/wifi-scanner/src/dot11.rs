@@ -102,7 +102,10 @@ pub fn is_local(m: &Mac) -> bool {
 }
 
 pub fn fmt(m: &Mac) -> String {
-    m.iter().map(|b| format!("{b:02x}")).collect::<Vec<_>>().join(":")
+    m.iter()
+        .map(|b| format!("{b:02x}"))
+        .collect::<Vec<_>>()
+        .join(":")
 }
 
 /// Visit each element of a run of information elements.
@@ -182,11 +185,16 @@ fn map_streams(map: u16) -> u8 {
 /// The capabilities in an association or reassociation request's body.
 pub fn caps(body: &[u8], reassoc: bool) -> Caps {
     let fixed = if reassoc { 10 } else { 4 };
-    let mut c = Caps { width: 20, ..Caps::default() };
+    let mut c = Caps {
+        width: 20,
+        ..Caps::default()
+    };
     if let Some(l) = body.get(2..4) {
         c.listen = u16::from_le_bytes([l[0], l[1]]);
     }
-    let Some(ies) = body.get(fixed..) else { return c };
+    let Some(ies) = body.get(fixed..) else {
+        return c;
+    };
     each_ie(ies, |id, v| match id {
         45 if v.len() >= 7 => {
             c.ht = true;
@@ -207,8 +215,9 @@ pub fn caps(body: &[u8], reassoc: bool) -> Caps {
             // RSN: version, group cipher, pairwise and AKM lists, then capabilities
             let mut at = 6;
             for _ in 0..2 {
-                let n =
-                    v.get(at..at + 2).map_or(0, |n| usize::from(u16::from_le_bytes([n[0], n[1]])));
+                let n = v
+                    .get(at..at + 2)
+                    .map_or(0, |n| usize::from(u16::from_le_bytes([n[0], n[1]])));
                 at += 2 + 4 * n;
             }
             if let Some(cap) = v.get(at..at + 2) {
@@ -350,7 +359,9 @@ mod tests {
     #[test]
     fn a_truncated_element_ends_the_walk() {
         let mut seen = Vec::new();
-        each_ie(&[0, 2, b'a', b'b', 1, 9, 1], |id, v| seen.push((id, v.len())));
+        each_ie(&[0, 2, b'a', b'b', 1, 9, 1], |id, v| {
+            seen.push((id, v.len()))
+        });
         assert_eq!(seen, vec![(0, 2)]);
     }
 }

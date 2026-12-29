@@ -8,6 +8,7 @@
 # `audio` is what earns it the sound server: Locate beeps faster as the signal grows,
 # on the speaker flipctl pins the app to, and changes nothing about the system's sound.
 name = "Wi-Fi Scanner"
+version = "1.0.0"
 icon = "icon.png"
 wayland = "./target/release/wifi-scanner-app"
 folder = "Network"

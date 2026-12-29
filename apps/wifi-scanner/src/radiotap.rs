@@ -106,8 +106,9 @@ fn ht_sd(width: u16) -> f32 {
 }
 
 /// HE data subcarriers by the radiotap bandwidth/RU field: 20..160 MHz, then RUs.
-const HE_SD: [f32; 11] =
-    [234.0, 468.0, 980.0, 1960.0, 24.0, 48.0, 102.0, 234.0, 468.0, 980.0, 1960.0];
+const HE_SD: [f32; 11] = [
+    234.0, 468.0, 980.0, 1960.0, 24.0, 48.0, 102.0, 234.0, 468.0, 980.0, 1960.0,
+];
 const HE_WIDTH: [u16; 11] = [20, 40, 80, 160, 2, 4, 8, 20, 40, 80, 160];
 
 fn ofdm(sd: f32, mcs: u8, nss: u8, symbol_us: f32) -> f32 {
@@ -144,7 +145,13 @@ pub fn parse(b: &[u8]) -> Option<Phy> {
         word = u32_at(b, at);
         at += 4;
     }
-    let mut phy = Phy { len, width: 20, gi: 800, preamble: 20.0, ..Phy::default() };
+    let mut phy = Phy {
+        len,
+        width: 20,
+        gi: 800,
+        preamble: 20.0,
+        ..Phy::default()
+    };
     for bit in 0..28 {
         if present >> bit & 1 == 0 {
             continue;
@@ -205,7 +212,12 @@ pub fn parse(b: &[u8]) -> Option<Phy> {
                     phy.width = *w;
                 }
                 if d1 & 0x20 != 0 && ru < HE_SD.len() {
-                    phy.rate = ofdm(HE_SD[ru], phy.mcs, phy.nss, 12.8 + f32::from(phy.gi) / 1000.0);
+                    phy.rate = ofdm(
+                        HE_SD[ru],
+                        phy.mcs,
+                        phy.nss,
+                        12.8 + f32::from(phy.gi) / 1000.0,
+                    );
                 }
                 phy.preamble = 48.0;
             }

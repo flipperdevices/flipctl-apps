@@ -54,8 +54,10 @@ pub fn reading(m: &Model, columns: usize) -> Reading {
         .map(|(_, (_, d))| *d)
         .collect();
     // Quiet for longer, the newest frame holds the figure until `HEARD_US`
-    if let Some((_, d)) =
-        m.samples.back().filter(|(at, _)| recent.is_empty() && now - at <= HEARD_US)
+    if let Some((_, d)) = m
+        .samples
+        .back()
+        .filter(|(at, _)| recent.is_empty() && now - at <= HEARD_US)
     {
         recent.push(*d);
     }
@@ -112,13 +114,28 @@ pub fn level(dbm: f32) -> f32 {
 /// `t` in the title face at `scale` times its size, in `over` left of `split` and in
 /// `under` from it on, so the part over the bar's fill reads in reverse.
 #[allow(clippy::too_many_arguments)]
-fn ink(s: &mut Surface, t: &str, x: i32, y: i32, scale: i32, split: i32, over: Gray8, under: Gray8) {
+fn ink(
+    s: &mut Surface,
+    t: &str,
+    x: i32,
+    y: i32,
+    scale: i32,
+    split: i32,
+    over: Gray8,
+    under: Gray8,
+) {
     let mut dots = Vec::new();
     TITLE.for_each_pixel(&ascii(t), 0, 0, |px, py| dots.push((px, py)));
     for (px, py) in dots {
         for dx in 0..scale {
             let at = x + scale * px + dx;
-            s.rect(at, y + scale * py, 1, scale, if at < split { over } else { under });
+            s.rect(
+                at,
+                y + scale * py,
+                1,
+                scale,
+                if at < split { over } else { under },
+            );
         }
     }
 }
@@ -175,7 +192,16 @@ pub fn page(m: &Model, art: &[&str], brand: &str, mac: &str) -> Page {
     let fx = left + 6;
     ink(&mut s, &figure, fx, bar_y + 7, 2, split, color::WHITE, tone);
     let fw = 2 * width(&TITLE, &figure);
-    ink(&mut s, "dBm", fx + fw + 5, bar_y + 16, 1, split, color::WHITE, tone);
+    ink(
+        &mut s,
+        "dBm",
+        fx + fw + 5,
+        bar_y + 16,
+        1,
+        split,
+        color::WHITE,
+        tone,
+    );
 
     // Strongest of each fifth of a second, newest at the right
     let graph_top = bar_y + bar_h + 4;
@@ -185,7 +211,12 @@ pub fn page(m: &Model, art: &[&str], brand: &str, mac: &str) -> Page {
     for (i, bin) in r.bins.iter().enumerate() {
         let Some(dbm) = bin else { continue };
         let bh = ((inner as f32) * level(f32::from(*dbm))).round().max(1.0) as i32;
-        s.vline(right - 1 - i as i32, graph_top + 1 + inner - bh, bh, color::BLACK);
+        s.vline(
+            right - 1 - i as i32,
+            graph_top + 1 + inner - bh,
+            bh,
+            color::BLACK,
+        );
     }
     // When it was last heard, in the corner over a clearing in the columns
     let heard = match r.last {
@@ -195,7 +226,14 @@ pub fn page(m: &Model, art: &[&str], brand: &str, mac: &str) -> Page {
     };
     let hw = width(&TITLE, &heard);
     s.rect(right - hw - 4, graph_top + 1, hw + 3, 12, color::WHITE);
-    text(&mut s, &TITLE, &heard, right - hw - 2, graph_top + 1, color::BLACK);
+    text(
+        &mut s,
+        &TITLE,
+        &heard,
+        right - hw - 2,
+        graph_top + 1,
+        color::BLACK,
+    );
     Page::canvas(flipctl_app::picture(&s), vec![])
 }
 

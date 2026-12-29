@@ -48,7 +48,13 @@ impl Lan {
     }
 
     pub fn get(&self, mac: &Mac) -> Known {
-        self.shared.lock().unwrap().known.get(mac).cloned().unwrap_or_default()
+        self.shared
+            .lock()
+            .unwrap()
+            .known
+            .get(mac)
+            .cloned()
+            .unwrap_or_default()
     }
 
     pub fn gateway(&self) -> Option<Mac> {
@@ -101,7 +107,9 @@ fn default_gateway() -> Option<Ipv4Addr> {
     routes.lines().skip(1).find_map(|line| {
         let f: Vec<&str> = line.split_whitespace().collect();
         if f.len() > 2 && f[1] == "00000000" {
-            u32::from_str_radix(f[2], 16).ok().map(|g| Ipv4Addr::from(g.swap_bytes()))
+            u32::from_str_radix(f[2], 16)
+                .ok()
+                .map(|g| Ipv4Addr::from(g.swap_bytes()))
         } else {
             None
         }
@@ -128,7 +136,9 @@ fn reverse_dns(ip: Ipv4Addr) -> Option<String> {
     if got != 0 {
         return None;
     }
-    let name = unsafe { std::ffi::CStr::from_ptr(host.as_ptr()) }.to_string_lossy().into_owned();
+    let name = unsafe { std::ffi::CStr::from_ptr(host.as_ptr()) }
+        .to_string_lossy()
+        .into_owned();
     Some(short(&name))
 }
 
@@ -138,8 +148,15 @@ fn mdns_reverse(ip: Ipv4Addr) -> Option<String> {
     let o = ip.octets();
     let qname = format!("{}.{}.{}.{}.in-addr.arpa", o[3], o[2], o[1], o[0]);
     let socket = UdpSocket::bind("0.0.0.0:0").ok()?;
-    socket.set_read_timeout(Some(Duration::from_millis(700))).ok()?;
-    socket.send_to(&query(&qname), SocketAddrV4::new(Ipv4Addr::new(224, 0, 0, 251), 5353)).ok()?;
+    socket
+        .set_read_timeout(Some(Duration::from_millis(700)))
+        .ok()?;
+    socket
+        .send_to(
+            &query(&qname),
+            SocketAddrV4::new(Ipv4Addr::new(224, 0, 0, 251), 5353),
+        )
+        .ok()?;
     let mut buf = [0u8; 1500];
     for _ in 0..4 {
         let (n, _) = socket.recv_from(&mut buf).ok()?;

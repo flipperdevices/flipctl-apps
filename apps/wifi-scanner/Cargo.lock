@@ -1176,10 +1176,13 @@ dependencies = [
 [[package]]
 name = "flipctl-app"
 version = "0.1.0"
-source = "git+https://github.com/flipperdevices/flipctl-slint?rev=a734454954b853676b867f5a00dd3b39e4a39790#a734454954b853676b867f5a00dd3b39e4a39790"
+source = "git+https://github.com/flipperdevices/flipctl?rev=82f988e80571abdf8b9498f95eeed14737e08bd2#82f988e80571abdf8b9498f95eeed14737e08bd2"
 dependencies = [
+ "flipper-host",
+ "flipper-sys",
  "flipper-tokens",
  "flipper-ui",
+ "flipper-vmodel",
  "i-slint-common",
  "png 0.17.16",
  "slint",
@@ -1187,9 +1190,52 @@ dependencies = [
 ]
 
 [[package]]
+name = "flipper-data"
+version = "0.1.0"
+source = "git+https://github.com/flipperdevices/flipctl?rev=82f988e80571abdf8b9498f95eeed14737e08bd2#82f988e80571abdf8b9498f95eeed14737e08bd2"
+
+[[package]]
+name = "flipper-gfx"
+version = "0.1.0"
+source = "git+https://github.com/flipperdevices/flipctl?rev=82f988e80571abdf8b9498f95eeed14737e08bd2#82f988e80571abdf8b9498f95eeed14737e08bd2"
+dependencies = [
+ "flipper-tokens",
+ "i-slint-common",
+ "slint",
+]
+
+[[package]]
+name = "flipper-host"
+version = "0.1.0"
+source = "git+https://github.com/flipperdevices/flipctl?rev=82f988e80571abdf8b9498f95eeed14737e08bd2#82f988e80571abdf8b9498f95eeed14737e08bd2"
+dependencies = [
+ "base64",
+ "flipper-data",
+ "flipper-gfx",
+ "flipper-log",
+ "flipper-sys",
+ "libc",
+]
+
+[[package]]
+name = "flipper-log"
+version = "0.1.0"
+source = "git+https://github.com/flipperdevices/flipctl?rev=82f988e80571abdf8b9498f95eeed14737e08bd2#82f988e80571abdf8b9498f95eeed14737e08bd2"
+
+[[package]]
+name = "flipper-sys"
+version = "0.1.0"
+source = "git+https://github.com/flipperdevices/flipctl?rev=82f988e80571abdf8b9498f95eeed14737e08bd2#82f988e80571abdf8b9498f95eeed14737e08bd2"
+dependencies = [
+ "flipper-data",
+ "flipper-log",
+ "libc",
+]
+
+[[package]]
 name = "flipper-tokens"
 version = "0.1.0"
-source = "git+https://github.com/flipperdevices/flipctl-slint?rev=a734454954b853676b867f5a00dd3b39e4a39790#a734454954b853676b867f5a00dd3b39e4a39790"
+source = "git+https://github.com/flipperdevices/flipctl?rev=82f988e80571abdf8b9498f95eeed14737e08bd2#82f988e80571abdf8b9498f95eeed14737e08bd2"
 dependencies = [
  "toml 0.8.23",
 ]
@@ -1197,13 +1243,23 @@ dependencies = [
 [[package]]
 name = "flipper-ui"
 version = "0.1.0"
-source = "git+https://github.com/flipperdevices/flipctl-slint?rev=a734454954b853676b867f5a00dd3b39e4a39790#a734454954b853676b867f5a00dd3b39e4a39790"
+source = "git+https://github.com/flipperdevices/flipctl?rev=82f988e80571abdf8b9498f95eeed14737e08bd2#82f988e80571abdf8b9498f95eeed14737e08bd2"
 dependencies = [
- "base64",
+ "flipper-gfx",
+ "flipper-log",
  "flipper-tokens",
- "i-slint-common",
  "libc",
  "slint",
+]
+
+[[package]]
+name = "flipper-vmodel"
+version = "0.1.0"
+source = "git+https://github.com/flipperdevices/flipctl?rev=82f988e80571abdf8b9498f95eeed14737e08bd2#82f988e80571abdf8b9498f95eeed14737e08bd2"
+dependencies = [
+ "flipper-data",
+ "flipper-gfx",
+ "flipper-log",
 ]
 
 [[package]]
@@ -5190,7 +5246,7 @@ name = "wifi-scanner-app"
 version = "0.1.0"
 dependencies = [
  "flipctl-app",
- "flipper-ui",
+ "flipper-sys",
  "libc",
  "pulseaudio",
  "slint",

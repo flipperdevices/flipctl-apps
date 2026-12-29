@@ -21,10 +21,14 @@ const SCAN_SECS: u32 = 8;
 /// The onboard Wi-Fi's interface, while the system has it.
 pub fn onboard_iface() -> Option<String> {
     let onboard = std::fs::canonicalize(ONBOARD).ok()?;
-    std::fs::read_dir("/sys/class/net").ok()?.flatten().find_map(|e| {
-        let dev = std::fs::canonicalize(e.path().join("device")).ok()?;
-        dev.starts_with(&onboard).then(|| e.file_name().to_string_lossy().into_owned())
-    })
+    std::fs::read_dir("/sys/class/net")
+        .ok()?
+        .flatten()
+        .find_map(|e| {
+            let dev = std::fs::canonicalize(e.path().join("device")).ok()?;
+            dev.starts_with(&onboard)
+                .then(|| e.file_name().to_string_lossy().into_owned())
+        })
 }
 
 /// The networks the last scan saw, and a rescan through NetworkManager.
@@ -109,7 +113,13 @@ impl Watch {
     pub fn start(net: Network) -> Self {
         let model = Arc::new(Mutex::new(Model::new(net.bssid)));
         let state = Arc::new(Mutex::new(State::Starting));
-        let mut watch = Self { net, model, state, child: None, stdin: None };
+        let mut watch = Self {
+            net,
+            model,
+            state,
+            child: None,
+            stdin: None,
+        };
         let Some(iface) = onboard_iface() else {
             *watch.state.lock().unwrap() = State::Failed("the Wi-Fi is busy or missing".into());
             return watch;

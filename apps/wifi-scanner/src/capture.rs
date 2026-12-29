@@ -61,7 +61,11 @@ fn packet_socket(ifindex: u32) -> io::Result<std::os::fd::OwnedFd> {
     use std::os::fd::FromRawFd;
     let proto = (libc::ETH_P_ALL as u16).to_be();
     let fd = unsafe {
-        libc::socket(libc::AF_PACKET, libc::SOCK_RAW | libc::SOCK_CLOEXEC, i32::from(proto))
+        libc::socket(
+            libc::AF_PACKET,
+            libc::SOCK_RAW | libc::SOCK_CLOEXEC,
+            i32::from(proto),
+        )
     };
     if fd < 0 {
         return Err(io::Error::last_os_error());
@@ -77,9 +81,18 @@ fn packet_socket(ifindex: u32) -> io::Result<std::os::fd::OwnedFd> {
         return Err(io::Error::last_os_error());
     }
     let buf: libc::c_int = 8 << 20;
-    let tv = libc::timeval { tv_sec: 0, tv_usec: 100_000 };
+    let tv = libc::timeval {
+        tv_sec: 0,
+        tv_usec: 100_000,
+    };
     unsafe {
-        libc::setsockopt(raw, libc::SOL_SOCKET, libc::SO_RCVBUF, std::ptr::addr_of!(buf).cast(), 4);
+        libc::setsockopt(
+            raw,
+            libc::SOL_SOCKET,
+            libc::SO_RCVBUF,
+            std::ptr::addr_of!(buf).cast(),
+            4,
+        );
         libc::setsockopt(
             raw,
             libc::SOL_SOCKET,
@@ -158,7 +171,9 @@ pub fn run(iface: &str) -> ! {
         drop(e);
         std::process::exit(0)
     };
-    say(&mut out, READY, iface.as_bytes()).and_then(|_| out.flush()).unwrap_or_else(|e| gone(e));
+    say(&mut out, READY, iface.as_bytes())
+        .and_then(|_| out.flush())
+        .unwrap_or_else(|e| gone(e));
 
     let mut buf = vec![0u8; 16384];
     let mut flushed = Instant::now();
@@ -166,20 +181,22 @@ pub fn run(iface: &str) -> ! {
     let mut frame = Vec::with_capacity(SNAP + 12);
     loop {
         while let Ok(line) = commands.try_recv() {
-            let words: Vec<u32> =
-                line.split_whitespace().skip(1).filter_map(|w| w.parse().ok()).collect();
+            let words: Vec<u32> = line
+                .split_whitespace()
+                .skip(1)
+                .filter_map(|w| w.parse().ok())
+                .collect();
             if let [freq, width, center] = words[..] {
                 // A tune can succeed without the radio moving; see the wifi-monitor claim
                 let tuned =
-                    wifi.tune(ifindex, freq, width as u16, center).and_then(|()| {
-                        match wifi.freq(ifindex)? {
+                    wifi.tune(ifindex, freq, width as u16, center)
+                        .and_then(|()| match wifi.freq(ifindex)? {
                             Some(f) if f == freq => Ok(()),
                             Some(f) => {
                                 Err(io::Error::other(format!("the radio stayed on {f} MHz")))
                             }
                             None => Err(io::Error::other("the radio has no channel")),
-                        }
-                    });
+                        });
                 match tuned {
                     Ok(()) => say(&mut out, TUNED, &freq.to_le_bytes()),
                     Err(e) => say(&mut out, ERROR, format!("tune {freq}: {e}").as_bytes()),

@@ -44,8 +44,10 @@ pub struct Beep {
 
 impl Beep {
     pub fn start() -> Self {
-        let shared =
-            Arc::new(Shared { level: AtomicU32::new(SILENT), stop: AtomicBool::new(false) });
+        let shared = Arc::new(Shared {
+            level: AtomicU32::new(SILENT),
+            stop: AtomicBool::new(false),
+        });
         let (tx, rx) = std::sync::mpsc::channel();
         let worker = shared.clone();
         std::thread::spawn(move || {
@@ -53,7 +55,10 @@ impl Beep {
                 eprintln!("wifi-scanner: beep: {e}");
             }
         });
-        Self { shared, sock: rx.recv_timeout(std::time::Duration::from_secs(1)).ok() }
+        Self {
+            shared,
+            sock: rx.recv_timeout(std::time::Duration::from_secs(1)).ok(),
+        }
     }
 
     /// How strong the signal is, 0 to 1, or `None` for silence.
@@ -152,8 +157,9 @@ fn play(shared: &Shared, sock_out: &std::sync::mpsc::Sender<UnixStream>) -> io::
         seq += 1;
         protocol::write_command_message(sock.get_mut(), seq, c, version).map_err(err)
     };
-    let cookie =
-        pulseaudio::cookie_path_from_env().and_then(|p| std::fs::read(p).ok()).unwrap_or_default();
+    let cookie = pulseaudio::cookie_path_from_env()
+        .and_then(|p| std::fs::read(p).ok())
+        .unwrap_or_default();
     ask(
         &mut sock,
         &Command::Auth(protocol::AuthParams {
@@ -217,7 +223,9 @@ fn play(shared: &Shared, sock_out: &std::sync::mpsc::Sender<UnixStream>) -> io::
             continue;
         }
         let mut cursor = Cursor::new(&body[..]);
-        let Ok((_, msg)) = Command::read_tag_prefixed(&mut cursor, version) else { continue };
+        let Ok((_, msg)) = Command::read_tag_prefixed(&mut cursor, version) else {
+            continue;
+        };
         match msg {
             Command::Request(r) if r.channel == channel => {
                 send(&mut sock, r.length as usize, &mut tone)?
@@ -237,8 +245,10 @@ mod tests {
         let mut t = Tone::default();
         let mut out = Vec::new();
         t.fill(level, (RATE * ms / 1000) as usize, &mut out);
-        let loud: Vec<bool> =
-            out.chunks(2).map(|s| i16::from_le_bytes([s[0], s[1]]).abs() > 1000).collect();
+        let loud: Vec<bool> = out
+            .chunks(2)
+            .map(|s| i16::from_le_bytes([s[0], s[1]]).abs() > 1000)
+            .collect();
         // Count the starts of loud runs, allowing the zero crossings inside a tone
         let mut n = 0;
         let mut quiet = RATE as usize;
@@ -272,7 +282,9 @@ mod tests {
         t.fill(0, (RATE * (TONE_MS + 100) / 1000) as usize, &mut out);
         out.clear();
         t.fill(1000, (RATE / 10) as usize, &mut out);
-        let loud = out.chunks(2).any(|s| i16::from_le_bytes([s[0], s[1]]).abs() > 1000);
+        let loud = out
+            .chunks(2)
+            .any(|s| i16::from_le_bytes([s[0], s[1]]).abs() > 1000);
         assert!(loud);
     }
 }

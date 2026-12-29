@@ -248,14 +248,20 @@ const MAKERS: &str = include_str!("../makers.tsv");
 /// with, ignoring case, that ends at a word boundary.
 pub fn maker_kind(name: &str) -> Option<&'static str> {
     let lower = name.to_ascii_lowercase();
-    MAKERS.lines().filter(|l| !l.starts_with('#')).find_map(|line| {
-        let (prefix, kind) = line.split_once('\t')?;
-        let p = prefix.to_ascii_lowercase();
-        let rest = lower.strip_prefix(&p)?;
-        let boundary = rest.chars().next().is_none_or(|c| !c.is_ascii_alphanumeric())
-            || !p.ends_with(|c: char| c.is_ascii_alphanumeric());
-        boundary.then_some(kind)
-    })
+    MAKERS
+        .lines()
+        .filter(|l| !l.starts_with('#'))
+        .find_map(|line| {
+            let (prefix, kind) = line.split_once('\t')?;
+            let p = prefix.to_ascii_lowercase();
+            let rest = lower.strip_prefix(&p)?;
+            let boundary = rest
+                .chars()
+                .next()
+                .is_none_or(|c| !c.is_ascii_alphanumeric())
+                || !p.ends_with(|c: char| c.is_ascii_alphanumeric());
+            boundary.then_some(kind)
+        })
 }
 
 /// A kind guessed when a client does not say: by a maker that builds one kind of
@@ -281,18 +287,28 @@ pub fn signature(half: &str, ies: &[u8]) -> String {
     let mut tags = Vec::new();
     let mut fields: [String; 9] = Default::default();
     let le32 = |v: &[u8], at: usize| {
-        v.get(at..at + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+        v.get(at..at + 4)
+            .map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
     };
     each_ie(ies, |n, v| {
         if n == 221 && v.len() >= 4 {
-            tags.push(format!("221({:02x}{:02x}{:02x},{})", v[0], v[1], v[2], v[3]));
+            tags.push(format!(
+                "221({:02x}{:02x}{:02x},{})",
+                v[0], v[1], v[2], v[3]
+            ));
             if v[..4] == WPS {
                 wps_attrs(&v[4..], |kind, model| {
                     if kind == 0x1023 && fields[8].is_empty() {
                         let safe: String = model
                             .iter()
                             .take(32)
-                            .map(|b| if b.is_ascii_alphanumeric() { char::from(*b) } else { '_' })
+                            .map(|b| {
+                                if b.is_ascii_alphanumeric() {
+                                    char::from(*b)
+                                } else {
+                                    '_'
+                                }
+                            })
                             .collect();
                         fields[8] = format!(",wps:{safe}");
                     }
@@ -336,9 +352,9 @@ pub fn signature(half: &str, ies: &[u8]) -> String {
 
 /// FNV-1a 64, the hash the generated table keys signatures by.
 pub fn print_hash(signature: &str) -> u64 {
-    signature
-        .bytes()
-        .fold(0xcbf2_9ce4_8422_2325, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3))
+    signature.bytes().fold(0xcbf2_9ce4_8422_2325, |h, b| {
+        (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
+    })
 }
 
 /// Signature hashes of devices we have identified ourselves, in either half, with
@@ -353,7 +369,11 @@ pub fn known(assoc: Option<u64>, probe: Option<u64>) -> Option<(&'static str, &'
             .ok()
             .map(|i| taxonomy::NAMES[usize::from(table[i].1)])
     };
-    let ours = |h: u64| OURS.iter().find(|(k, ..)| *k == h).map(|(_, n, k)| (*n, *k));
+    let ours = |h: u64| {
+        OURS.iter()
+            .find(|(k, ..)| *k == h)
+            .map(|(_, n, k)| (*n, *k))
+    };
     let a = assoc.and_then(|h| ours(h).or_else(|| find(taxonomy::ASSOC, h)));
     a.or_else(|| probe.and_then(|h| ours(h).or_else(|| find(taxonomy::PROBE, h))))
 }
@@ -399,7 +419,10 @@ mod tests {
             ies.extend_from_slice(part);
         }
         let id = from_ies(&ies);
-        assert_eq!((id.name.as_str(), id.kind), ("HP OfficeJet", Some("Printer")));
+        assert_eq!(
+            (id.name.as_str(), id.kind),
+            ("HP OfficeJet", Some("Printer"))
+        );
     }
 
     #[test]
@@ -417,8 +440,9 @@ mod tests {
     #[test]
     fn a_signature_in_the_taxonomy_form() {
         // Rates, HT capabilities with two streams, extended capabilities, Apple, WPS model
-        let mut ies =
-            vec![1, 1, 0x82, 45, 7, 0x6f, 0x01, 0x17, 0xff, 0xff, 0, 0, 127, 2, 0x04, 0x00];
+        let mut ies = vec![
+            1, 1, 0x82, 45, 7, 0x6f, 0x01, 0x17, 0xff, 0xff, 0, 0, 127, 2, 0x04, 0x00,
+        ];
         ies.extend_from_slice(&[221, 5, 0x00, 0x17, 0xf2, 0x0a, 0x00]);
         let mut model = WPS.to_vec();
         model.extend(wps_attr(0x1023, b"Nexus 7"));
@@ -435,7 +459,10 @@ mod tests {
     fn the_table_names_a_device_by_either_half() {
         // A Chromecast's association half; a probe hash never matches an association
         let sig = "assoc:0,1,48,50,127,221(0050f2,2),45,htcap:112c,htagg:03,htmcs:000000ff,extcap:0400080200000040";
-        assert_eq!(known(Some(print_hash(sig)), None), Some(("Chromecast", "Media Player")));
+        assert_eq!(
+            known(Some(print_hash(sig)), None),
+            Some(("Chromecast", "Media Player"))
+        );
         // One Broadcom radio in several devices, told apart only by OUI: no answer
         let shared = "assoc:0,1,48,50,45,221(001018,2),221(00904c,51),221(0050f2,2),htcap:110c,htagg:19,htmcs:000000ff";
         assert_eq!(known(Some(print_hash(shared)), None), None);
@@ -445,9 +472,18 @@ mod tests {
 
     #[test]
     fn a_single_stream_2ghz_radio_reads_as_iot() {
-        let c = Caps { ht: true, nss: 1, band_2g: true, ..Caps::default() };
+        let c = Caps {
+            ht: true,
+            nss: 1,
+            band_2g: true,
+            ..Caps::default()
+        };
         assert_eq!(guess(Some(&c), None, false), Some("IoT"));
-        let phone = Caps { vht: true, nss: 2, ..c };
+        let phone = Caps {
+            vht: true,
+            nss: 2,
+            ..c
+        };
         assert_eq!(guess(Some(&phone), Some("Apple, Inc."), false), None);
         assert_eq!(guess(None, Some("Espressif Inc."), false), Some("IoT"));
         assert_eq!(guess(None, Some("Intel Corporate"), false), Some("Laptop"));
@@ -461,12 +497,18 @@ mod tests {
         assert_eq!(maker_kind("itelio GmbH"), None);
         assert_eq!(maker_kind("WiZ"), Some("IoT"));
         assert_eq!(maker_kind("Wizyoung Tech."), None);
-        assert_eq!(maker_kind("LG Electronics (Mobile Communications)"), Some("Phone"));
+        assert_eq!(
+            maker_kind("LG Electronics (Mobile Communications)"),
+            Some("Phone")
+        );
         assert_eq!(maker_kind("LG Electronics"), Some("TV"));
         assert_eq!(maker_kind("Hewlett Packard Enterprise"), Some("Router"));
         assert_eq!(maker_kind("Apple, Inc."), None);
         // Every line names a kind the icons know
-        for line in MAKERS.lines().filter(|l| !l.is_empty() && !l.starts_with('#')) {
+        for line in MAKERS
+            .lines()
+            .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        {
             let (_, kind) = line.split_once('\t').expect("prefix, tab, kind");
             assert!(crate::icons::known(kind), "{kind}");
         }

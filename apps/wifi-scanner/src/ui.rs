@@ -3,7 +3,7 @@
 //! canvas, text included, so the greys of the design can be used for text too.
 
 use flipctl_app::font::{self, BitmapFont, HELVB08, ROW_ACTIVE, TITLE};
-use flipctl_app::paint::{Corners, Surface};
+use flipctl_app::paint::{Corners, FrameStyle, Surface};
 use flipctl_app::pixel::Gray8;
 use flipctl_app::theme::color;
 
@@ -141,7 +141,8 @@ fn pill(s: &mut Surface, label: &str, right: i32, y: i32) -> i32 {
 
 fn row(s: &mut Surface, r: &Row, top: i32, selected: bool) {
     if selected {
-        s.selector_frame(2, top, 245, 32, 3, Corners::default(), Some(color::WHITE), color::BLACK);
+        let style = FrameStyle { r: 3, corners: Corners::default(), fill: Some(color::WHITE), stroke: color::BLACK };
+        s.selector_frame(2, top, 245, 32, style);
     }
     let level = r.level.min(3);
     sprite(s, &sprites::FAN, 6, top + 7, |v| match v {

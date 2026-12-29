@@ -17,7 +17,14 @@ fn area() -> (i32, i32, i32, i32) {
 }
 
 fn label(x: f32, text: String, align: i32) -> Text {
-    Text { x, y: (metric::STATUS_BAR_H + 1) as f32, text, font: 1, align, white: false }
+    Text {
+        x,
+        y: (metric::STATUS_BAR_H + 1) as f32,
+        text,
+        font: 1,
+        align,
+        white: false,
+    }
 }
 
 /// Bars right to left, newest at the right edge, two pixels a second.
@@ -45,7 +52,11 @@ pub fn airtime(m: &Model) -> Page {
     let heard = m.avg(|s| f64::from(s.air)) / 1e4;
     let texts = vec![
         label(LEFT as f32 + 2.0, format!("Network {ours:.0}%"), -1),
-        label(f32::from(PANEL_W) - 4.0, format!("All {heard:.0}%  2 min"), 1),
+        label(
+            f32::from(PANEL_W) - 4.0,
+            format!("All {heard:.0}%  2 min"),
+            1,
+        ),
     ];
     Page::canvas(flipctl_app::picture(&s), texts)
 }
@@ -60,7 +71,12 @@ pub fn traffic(c: &Client) -> Page {
     let half = h / 2 - 2;
     let n = columns(w);
     let secs: Vec<_> = c.secs.iter().rev().take(n).collect();
-    let peak = secs.iter().map(|s| s.bytes_down.max(s.bytes_up)).max().unwrap_or(0).max(1);
+    let peak = secs
+        .iter()
+        .map(|s| s.bytes_down.max(s.bytes_up))
+        .max()
+        .unwrap_or(0)
+        .max(1);
     let scale = |b: u64| ((b as f64 / peak as f64) * f64::from(half)).round() as i32;
     for (i, sec) in secs.iter().enumerate() {
         let bx = x + w - 3 - 2 * i as i32;
