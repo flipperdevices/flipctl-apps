@@ -27,9 +27,9 @@ icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAR0
 name = "Disk Benchmark"
 path = "Test Tools/disk-benchmark-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/disk-benchmark-aarch64.fap.AppImage"
-version = "1.0.0"
-size = 6937096
-sha256 = "4f74b09ff660eef3bdb1cf359b3a3f1b226dea3972b65fdd8063388aaa9ed61b"
+version = "1.0.1"
+size = 6920712
+sha256 = "27e1f8a3a2519e080024baba55a0e644a04aadbd55f8d54a794e2afb65a7ea69"
 icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAVklEQVR42p2SUQ7AMAhC9xrvf2X2sy5Nu1oHnwZEiEjS5cARSlJUFwFsiZn7wuuDWfS1ZOS2nQNAdkHLSkjFbsaoOsytxrH2U0Y9qD5B/HV6+favurgBUIlb2fVWDHUAAAAASUVORK5CYII="
 
 [[app]]
