@@ -4,14 +4,12 @@
 # extension. A launcher for another language is this same shape with another word in
 # it, and flipctl needs to know nothing about either.
 name = "Python Runtime"
-version = "1.0.0"
+version = "1.0.1"
 provides = "py"
 wayland = "./AppRun"
 icon = "python.png"
-# The interpreter is the device's own. It is in the Desktop image already, and this is
-# what offers to install it anywhere it is not: what the bundle carries is the drawing
-# stack and uv, not a second Python.
-apt = ["python3"]
+# The interpreter is the device's own: every image installs it, so what the bundle
+# carries is the drawing stack and uv, not a second Python.
 # flipctl paints the real status bar into the frame, rather than the app drawing a
 # strip of its own with nothing in it.
 status = true
