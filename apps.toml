@@ -217,8 +217,9 @@ name = "USB Analyzer"
 path = "USB/usb-analyzer.fap.py"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/usb-analyzer.fap.py"
 runtime = "py"
-size = 54201
-sha256 = "bb8c20188c3156a32c1970629f277dda28a646440cdd347c5bfd48d58165c1c0"
+version = "1.0.0"
+size = 54222
+sha256 = "0ffbf1d6d10aee8f06109e4b9043aef64013aee4a6149b10025f6f1a3c39984f"
 icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAS0lEQVR42r2SwQoAIAhDN///n9fVKDUp2sVAnk4NCCRJSGQZVMEp1IJ3gJwmq93KdmqLJH1MrR1v2Sej9/VWWXVeZuqe49nPMfzWANfiZ7AgIk9rAAAAAElFTkSuQmCC"
 
 [[app]]
