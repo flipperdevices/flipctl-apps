@@ -145,8 +145,9 @@ icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAP0
 name = "Screen Recorder"
 path = "Media/screen-recorder-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/screen-recorder-aarch64.fap.AppImage"
-size = 7256584
-sha256 = "5a9cf40f32f0350c4b13313a1e3e33ead37223cb4652d0e9f296365a81b58fe5"
+version = "1.0.0"
+size = 7293448
+sha256 = "01d63640a110aafe5610d94b0b446989f1ed13f0b8f017a1aefeaff087b53b9b"
 icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAQAAAC1QeVaAAAASUlEQVR4nH2QQQ4AIAjDKvH/X8ZED7BF3YmsY1HgowHkh3GHCWGGBEOz2hOGZNJaU8H9Np365jErxJSeBgq+ziCyf1ZRt63+qgW7mw0RQwfoLgAAAABJRU5ErkJggg=="
 
 [[app]]
