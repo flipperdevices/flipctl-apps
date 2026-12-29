@@ -44,8 +44,9 @@ icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAKk
 name = "Doom"
 path = "Games/doom-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/doom-aarch64.fap.AppImage"
-size = 29567496
-sha256 = "b7b8ada5ead8e0bfc69826357b9ac43b37797a56cd8941479a2f77cb9174238c"
+version = "1.0.0"
+size = 29592072
+sha256 = "1ef0c9e8463bc2bf6544e018543883f416d465af6e572d3be109c83a917615bd"
 icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAU0lEQVR42r2SwQoAIAhDt+j/f3ldEqLMoqJ3EUxxOYkGSUIASQ7JVZNbs9PU1yYckmeT7T9e7mriG6mtFJPoWhBtVpWt7Ue2hJbZ4yoCAK9P7hsFMHBP2RXqkwgAAAAASUVORK5CYII="
 
 [[app]]
