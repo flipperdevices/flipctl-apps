@@ -9,8 +9,9 @@ name = "Breathing LED"
 path = "Test Tools/breathing-led.fap.py"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/breathing-led.fap.py"
 runtime = "py"
-size = 11428
-sha256 = "aaeb34247d9402081511c4d43f8a789d74abe90e8fa5f16e11556298bbfc2ad7"
+version = "1.0.0"
+size = 11448
+sha256 = "9f2adf48c20ace90292752d638989443459ffe566d50d898703f93419f9a4eea"
 icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAQ0lEQVR42r1RMRIAIAiC/v9nWpqsTnSQTVTuAACAJCHA5S4ym9vgi4zqJJkq2d7cg7hbXY/zj6z29E3YTXXeI8plH2z16zvZZLuxXwAAAABJRU5ErkJggg=="
 
 [[app]]
