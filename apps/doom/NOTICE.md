@@ -30,6 +30,20 @@ General Public License version 2 or later**, separately from the rest of the pro
 under the tone curve chosen on the panel itself. Being a derivative of that lump, it
 carries that lump's terms, GPL-2.0-or-later.
 
+## The font
+
+`font.wad` is ours, under this repository's MIT licence: the glyphs are drawn in
+`make-font.py`, which builds the file, and replace Freedoom's `STCFN` font lumps
+only while the game runs. Its `DSDATC` lump is a two-line list of dsda-doom text
+colour settings.
+
+## The music
+
+There is no soundfont in this bundle. The music is Freedoom's own MIDI, played by
+the engine's built-in OPL emulator with the `GENMIDI` instrument bank inside
+`freedoom1.wad`, both under Freedoom's BSD 3-Clause terms above: its Debian
+copyright file excepts only `PLAYPAL` and `COLORMAP`.
+
 ## The libraries
 
 `runtime/` also holds seventy-seven other Debian packages, from SDL and the engine's

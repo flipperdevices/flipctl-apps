@@ -16,6 +16,9 @@
 # chosen and where it can be changed: it holds a captured frame still, puts the
 # curve under the D-pad, and its Save writes a palette here. Without one, the
 # palette built into this bundle is used.
+#
+# font.wad redraws the engine's text font for 144 lines, where its own loses rows
+# and columns; make-font.py says how. It is loaded whichever palette is.
 set -eu
 APPDIR=${APPDIR:-$(cd "$(dirname "$0")" && pwd)}
 CFG="$PWD/dsda-doom.cfg"
@@ -45,6 +48,11 @@ PALETTE="${HOME:-/home/user}/.local/share/flipctl/doom/palette.wad"
 # autorun is on, so no key is spent on running. No quit key is bound either: Back
 # already ends the app, and the engine's quit prompt asks for a y, which no button
 # here sends.
+#
+# Music is the engine's own OPL synth playing Freedoom's MIDI through the GENMIDI
+# instruments in the IWAD: no soundfont to carry, and it is mixed into the effects'
+# stream. Its default is FluidSynth, which finds no soundfont in this bundle and
+# would otherwise look for the device's.
 cat > "$CFG" <<CFGEOF
 screen_resolution               "256x144"
 use_fullscreen                  1
@@ -60,12 +68,17 @@ input_nextweapon                120 -1 -1 | 0 -1 -1 | 0 -1 -1
 input_use                       118 -1 -1 | 0 -1 -1 | 0 -1 -1
 input_map                       98 -1 -1 | 0 -1 -1 | 0 -1 -1
 input_menu_escape               97 -1 -1 | 0 -1 -1 | 0 -1 -1
+snd_midiplayer                  "opl"
+snd_soundfont                   ""
 CFGEOF
 
 # The bundle's own libraries come first. glibc is the device's, because the loader
 # the kernel runs is named in the binary and has to match the libc beside it, and so
-# is mesa's libgbm, which every device that runs flipctl already has.
-export LD_LIBRARY_PATH="$RUNTIME/usr/lib/aarch64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+# is mesa's libgbm, which every device that runs flipctl already has. libpulse
+# reaches libpulsecommon through a RUNPATH into the device's tree, so the bundle's
+# copy of that directory is named too.
+LIB="$RUNTIME/usr/lib/aarch64-linux-gnu"
+export LD_LIBRARY_PATH="$LIB:$LIB/pulseaudio${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 # Where the engine looks for its own resource wad, since it is no longer at the
 # compiled-in path.
 export DOOMWADPATH="$RUNTIME/usr/share/dsda-doom:$RUNTIME/usr/share/games/doom"
@@ -73,7 +86,7 @@ export DOOMWADPATH="$RUNTIME/usr/share/dsda-doom:$RUNTIME/usr/share/games/doom"
 exec "$RUNTIME/usr/games/dsda-doom" \
     -config "$CFG" \
     -iwad "$RUNTIME/usr/share/games/doom/freedoom1.wad" \
-    -file "$PALETTE" \
+    -file "$PALETTE" "$APPDIR/font.wad" \
     -aspect 16:9 \
     -fullscreen \
     -warp 1 1 \
