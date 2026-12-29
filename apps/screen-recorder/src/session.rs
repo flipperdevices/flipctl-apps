@@ -22,7 +22,7 @@ use std::sync::mpsc::{self, Receiver};
 use std::sync::Arc;
 use std::time::Duration;
 
-use flipper_ui::screen_rec::{self, Record};
+use flipper_host::screen_rec::{self, Record};
 
 use crate::mp3::{self, Mp3, RATE};
 use crate::mp4::{self, Mp4, VIDEO_SCALE};

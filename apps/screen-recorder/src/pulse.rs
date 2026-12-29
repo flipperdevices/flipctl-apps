@@ -10,14 +10,20 @@ use std::os::unix::net::UnixStream;
 
 use pulseaudio::protocol::{self, Command, CommandReply};
 
-/// The codec's capture side, by name.
-pub const MIC: &str = "alsa_input.platform-sound.stereo-fallback";
+/// The codec's built-in microphone, by name.
+pub const MIC: &str = "alsa_input.platform-sound.HiFi__Mic__source";
 
-/// What the panel's speaker plays, which is where flipctl pins every app's sound.
-pub fn speaker_monitor() -> String {
+/// What the panel plays, which is where flipctl pins every app's sound: the
+/// speaker's monitor, or the headphones' while a plug is in the jack, since the two
+/// are one card's conflicting devices and only one of them is there. Chosen when the
+/// stream is opened.
+pub fn speaker_monitor(conn: &mut Conn) -> String {
     let sink = std::env::var("PULSE_SINK")
-        .unwrap_or_else(|_| "alsa_output.platform-sound.stereo-fallback".into());
-    format!("{sink}.monitor")
+        .unwrap_or_else(|_| "alsa_output.platform-sound.HiFi__Speaker__sink".into());
+    let phones = sink.replace("__Speaker__", "__Headphones__");
+    let listed: protocol::SinkInfoList = conn.ask(&Command::GetSinkInfoList).unwrap_or_default();
+    let plugged = phones != sink && listed.iter().any(|s| s.name.to_bytes() == phones.as_bytes());
+    format!("{}.monitor", if plugged { phones } else { sink })
 }
 
 pub fn err(e: protocol::ProtocolError) -> io::Error {

@@ -6,7 +6,8 @@
 //! frames with, so the two line up without either side knowing about the other.
 //!
 //! The speaker's monitor is stereo and taken as it is. The microphone is the codec's
-//! left channel, through Voice Recorder's chain (a high-pass, an AGC and a limiter),
+//! built-in one, a mono source the server hands over on both channels; the left is
+//! taken, through Voice Recorder's chain (a high-pass, an AGC and a limiter),
 //! since a voice comes in far too quiet to hear without it. With both, each is a
 //! stream of its own and the encoding thread mixes them (session.rs).
 
@@ -85,7 +86,7 @@ impl Capture {
         let mut conn = Conn::open()?;
         let name = match source {
             Source::Mic => pulse::MIC.to_string(),
-            Source::Speaker => pulse::speaker_monitor(),
+            Source::Speaker => pulse::speaker_monitor(&mut conn),
         };
         let reply: protocol::CreateRecordStreamReply =
             conn.ask(&protocol::Command::CreateRecordStream(protocol::RecordStreamParams {
@@ -132,7 +133,7 @@ fn run(mut conn: Conn, stream: u32, source: Source, events: &Sender<Event>) {
         if desc.channel != stream {
             continue;
         }
-        let at_us = flipper_ui::screen_rec::now_us();
+        let at_us = flipper_host::screen_rec::now_us();
         let pcm = match source {
             Source::Mic => mic(&buf, &mut chain),
             Source::Speaker => {

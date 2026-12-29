@@ -7,6 +7,7 @@
 # sound server. The H.264 and MP3 encoders and the MP4 writer are compiled into the
 # binary, so nothing has to be installed.
 name = "Screen Recorder"
+version = "1.0.0"
 icon = "icon.png"
 wayland = "./target/release/screen-recorder-app"
 folder = "Media"
