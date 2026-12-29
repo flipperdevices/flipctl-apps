@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # /// flipctl
 # name = "USB Analyzer"
+# version = "1.0.0"
 # icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAS0lEQVR42r2SwQoAIAhDN///n9fVKDUp2sVAnk4NCCRJSGQZVMEp1IJ3gJwmq93KdmqLJH1MrR1v2Sej9/VWWXVeZuqe49nPMfzWANfiZ7AgIk9rAAAAAElFTkSuQmCC"
 # status = true
 # ///
@@ -67,7 +68,7 @@ USB_IDS = ("/usr/share/misc/usb.ids", "/usr/share/hwdata/usb.ids", "/var/lib/usb
 HWDB = ("/usr/lib/udev/hwdb.d/20-usb-vendor-model.hwdb", "/usr/lib/udev/hwdb.d/20-usb-classes.hwdb")
 
 # Advance widths of Busy9px, the face detail rows are drawn in, ASCII 32..126. From
-# crates/flipper-ui/src/font/row.rs. `flipctl.text_width` measures the title face,
+# crates/flipper-gfx/src/font/row.rs. `flipctl.text_width` measures the title face,
 # which is narrower, so a value fitted with it would run into its label.
 ROW_ADVANCES = (
     6, 3, 4, 9, 8, 10, 9, 2, 4, 4, 6, 6, 3, 4, 2, 6, 7, 5, 7, 7, 7, 7, 7, 7, 7, 7, 2, 3,

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # /// flipctl
 # name = "NAU8822 Bring-up"
+# version = "1.0.0"
 # status = true
 # icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAASklEQVR42rWSwQoAIAhDt9H//3JdCjw0qbDdVOZjKGDUp9xcqFQkOarKaTHjjqov2bKsKqW5O8a6uUUkeU3LPmf1VJbt1MMXIwAMSIFbuKsnDG8AAAAASUVORK5CYII="
 # ///
