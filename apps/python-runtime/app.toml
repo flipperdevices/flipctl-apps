@@ -4,7 +4,7 @@
 # extension. A launcher for another language is this same shape with another word in
 # it, and flipctl needs to know nothing about either.
 name = "Python Runtime"
-version = "1.0.1"
+version = "1.0.2"
 provides = "py"
 wayland = "./AppRun"
 icon = "python.png"

@@ -34,22 +34,84 @@ def first_line(*command: str) -> str:
     return said[0] if said else "-"
 
 
-def scripts() -> list[pathlib.Path]:
-    """The scripts in the Apps folder that are apps.
+# The comment markers flipctl looks for a block behind.
+MARKERS = ("#", "//", "--")
 
-    The block is what makes one an app, exactly as flipctl decides it: a `.py`
-    without one is somebody else's module sitting in the folder, and neither of us
-    lists it. Counting every `.py` instead is how this came to claim two scripts
-    where there was one.
+
+def block_of(head: str) -> str | None:
+    """The manifest in a `/// flipctl` block, without its comment markers.
+
+    The same rule flipctl reads it by: a line that is exactly the opening marker,
+    every line inside behind the same marker, and a closing line. A block that never
+    closes is not one.
+    """
+    lines = head.splitlines()
+    for marker in MARKERS:
+        opens, closes = f"{marker} /// flipctl", f"{marker} ///"
+        try:
+            start = [line.rstrip() for line in lines].index(opens)
+        except ValueError:
+            continue
+        body = []
+        for line in lines[start + 1 :]:
+            line = line.rstrip()
+            if line == closes:
+                return "\n".join(body)
+            if not line.startswith(marker):
+                break
+            rest = line[len(marker) :]
+            body.append(rest[1:] if rest.startswith(" ") else rest)
+    return None
+
+
+def runtime_of(block: str, path: pathlib.Path) -> str:
+    """The runtime a block asks for, or the file's extension when it names none."""
+    for line in block.splitlines():
+        if line[:1].isspace() or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        value = value.strip()
+        if key.strip() == "runtime" and value[:1] in ("\"", "'"):
+            end = value.find(value[0], 1)
+            if end > 0:
+                return value[1:end]
+    return path.suffix[1:].lower()
+
+
+def scripts() -> list[pathlib.Path]:
+    """The scripts in the Apps folder that this runtime would be asked to run.
+
+    Exactly as flipctl decides it: any file at any depth outside hidden folders, made
+    an app by its block, and ours when the block's runtime, or failing that the
+    extension, is `py`. A `.py` without a block is somebody else's module sitting in
+    the folder, and neither of us lists it.
     """
     found = []
-    for path in sorted(pathlib.Path.home().glob("Apps/*.py")):
+
+    def walk(folder: pathlib.Path) -> None:
         try:
-            head = path.read_text(errors="replace")[:8192]
+            entries = sorted(os.scandir(folder), key=lambda e: e.name)
         except OSError:
-            continue
-        if any(line.rstrip() == "# /// flipctl" for line in head.splitlines()):
-            found.append(path)
+            return
+        for entry in entries:
+            if entry.name.startswith("."):
+                continue
+            path = pathlib.Path(entry.path)
+            if entry.is_dir(follow_symlinks=False):
+                walk(path)
+                continue
+            if not entry.is_file(follow_symlinks=False) or path.suffix.lower() == ".appimage":
+                continue
+            try:
+                with open(path, "rb") as f:
+                    head = f.read(8192).decode(errors="replace")
+            except OSError:
+                continue
+            block = block_of(head)
+            if block is not None and runtime_of(block, path) == "py":
+                found.append(path)
+
+    walk(pathlib.Path.home() / "Apps")
     return found
 
 
