@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// flipctl
 # name = "USB Analyzer"
-# version = "1.0.0"
+# version = "1.0.1"
 # icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAS0lEQVR42r2SwQoAIAhDN///n9fVKDUp2sVAnk4NCCRJSGQZVMEp1IJ3gJwmq93KdmqLJH1MrR1v2Sej9/VWWXVeZuqe49nPMfzWANfiZ7AgIk9rAAAAAElFTkSuQmCC"
 # status = true
 # ///
@@ -598,24 +598,41 @@ def scan() -> list[Entry]:
 
 
 def pdos(directory: pathlib.Path) -> list[str]:
-    """A PD capabilities directory, one `5V 3A 15W` per object."""
+    """A PD capabilities directory, one `5V 3A 15W` per object. An object of a kind
+    not known here, or one with nothing in it, is left out."""
     out = []
     for obj in sorted(directory.glob("*:*"), key=lambda p: int(p.name.split(":")[0])):
-        kind = obj.name.split(":", 1)[1]
-        volts = number(read(obj / "voltage")) / 1000
-        lo = number(read(obj / "minimum_voltage")) / 1000
-        hi = number(read(obj / "maximum_voltage")) / 1000
-        amps = number(read(obj / "maximum_current") or read(obj / "operational_current")) / 1000
-        watts = number(read(obj / "maximum_power") or read(obj / "operational_power")) / 1000
-        if kind == "fixed_supply":
-            out.append(f"{volts:g}V {amps:g}A {volts * amps:g}W")
-        elif kind == "programmable_supply":
-            out.append(f"{lo:g}-{hi:g}V {amps:g}A PPS")
-        elif kind == "battery":
-            out.append(f"{lo:g}-{hi:g}V {watts:g}W battery")
-        else:
-            out.append(f"{lo:g}-{hi:g}V {amps:g}A variable")
+        text = pdo(obj.name.split(":", 1)[1], lambda name, obj=obj: number(read(obj / name)) / 1000)
+        if text:
+            out.append(text)
     return out
+
+
+def pdo(kind: str, value) -> str | None:
+    """One object, `value(name)` reading its attributes in V, A and W."""
+    volts, lo, hi = value("voltage"), value("minimum_voltage"), value("maximum_voltage")
+    amps = value("maximum_current") or value("operational_current")
+    watts = value("maximum_power") or value("operational_power")
+    if kind == "fixed_supply" and volts:
+        return f"{volts:g}V {amps:g}A {volts * amps:g}W"
+    if kind == "variable_supply" and hi:
+        return f"{lo:g}-{hi:g}V {amps:g}A variable"
+    if kind == "programmable_supply" and hi:
+        return f"{lo:g}-{hi:g}V {amps:g}A PPS"
+    if kind == "battery" and hi:
+        return f"{lo:g}-{hi:g}V {watts:g}W battery"
+    if kind == "spr_adjustable_voltage_supply":
+        # SPR AVS spans 9 to 20V in two bands, each with its own current. A source
+        # that stops at 15V gives the upper band none.
+        low, high = value("maximum_current_9V_to_15V"), value("maximum_current_15V_to_20V")
+        if not low:
+            return None
+        if not high:
+            return f"9-15V {low:g}A AVS"
+        if high == low:
+            return f"9-20V {low:g}A AVS"
+        return f"9-20V {low:g}/{high:g}A AVS"
+    return None
 
 
 CONNECTORS: dict[pathlib.Path, list[pathlib.Path]] = {}
