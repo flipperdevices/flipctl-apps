@@ -188,9 +188,9 @@ name = "Thermals"
 path = "System/thermals.fap.py"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/thermals.fap.py"
 runtime = "py"
-version = "1.0.0"
-size = 4736
-sha256 = "411194a289913159da68343c0df8894e222de091e67433ab18a9087542215432"
+version = "1.0.1"
+size = 6811
+sha256 = "cfe4a62709635a8cc861783ecad105c85a699a1abb69418edf6ae442f719b2c0"
 icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAUElEQVR42r2RSQ7AMAgDGZT/f9m99GBFoVnUdo4gg8ERBbqJHVxQiXNnmA9pq0KA5Y295e83/nOjJAGMIvFazkRVL+Mt3JbTW2WW39ODjrgATw9nznKLd0AAAAAASUVORK5CYII="
 
 [[app]]
