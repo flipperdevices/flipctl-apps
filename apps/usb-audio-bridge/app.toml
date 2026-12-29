@@ -5,6 +5,7 @@
 # and puts the boot gadget back however the app ends. The routing is PipeWire's,
 # done as the user, and leaves the default devices and volumes alone.
 name = "USB Audio Bridge"
+version = "1.0.0"
 wayland = "./target/release/usb-audio-bridge-app"
 folder = "USB"
 icon = "icon.png"

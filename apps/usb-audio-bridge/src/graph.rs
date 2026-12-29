@@ -9,13 +9,19 @@ use serde_json::Value;
 pub const GADGET_CARD: &str = "UAC2_Gadget";
 
 const SPEAKER: &str = "Speaker";
-const MIC: &str = "Mic";
+const HEADPHONES: &str = "Headphones";
+const MIC: &str = "Internal Microphone";
+const HEADSET: &str = "Headset Microphone";
+
+/// The codec's built-in microphone, and the headset jack's.
+const MIC_SOURCE: &str = "alsa_input.platform-sound.HiFi__Mic__source";
+const HEADSET_SOURCE: &str = "alsa_input.platform-sound.HiFi__Headset__source";
 
 /// The sink flipctl pinned the app to, which is the panel's speaker, or the name it
 /// falls back to, so the app run by hand finds it too.
 pub fn speaker() -> String {
     std::env::var("PULSE_SINK")
-        .unwrap_or_else(|_| "alsa_output.platform-sound.stereo-fallback".into())
+        .unwrap_or_else(|_| "alsa_output.platform-sound.HiFi__Speaker__sink".into())
 }
 
 /// Nodes by name and label: `first` called `called` at the head, then HDMI, then
@@ -155,18 +161,46 @@ impl Graph {
         self.devices("Audio/Source")
     }
 
-    /// The outputs as Internet radio names and orders them: the sink flipctl pinned
-    /// the app to first as Speaker, then HDMI, then DisplayPort, then the rest under
-    /// their own descriptions.
-    pub fn named_sinks(&self) -> Vec<(String, String)> {
+    /// Whether `name` is one of the codec's two sinks, the speaker or the headphones.
+    pub fn is_panel(name: &str) -> bool {
         let speaker = speaker();
-        named(self.sinks(), &speaker, SPEAKER)
+        name == speaker || name == speaker.replace("__Speaker__", "__Headphones__")
     }
 
-    /// The inputs the same way, the speaker's own card's input first as Mic.
+    /// The panel's sink and what it is called: the codec's headphones while a plug
+    /// is in the jack, since they then take the speaker's place, and otherwise the
+    /// sink flipctl pinned the app to, as Speaker.
+    pub fn panel(&self) -> (String, &'static str) {
+        let speaker = speaker();
+        let phones = speaker.replace("__Speaker__", "__Headphones__");
+        if phones != speaker && self.node_named(&phones).is_some() {
+            (phones, HEADPHONES)
+        } else {
+            (speaker, SPEAKER)
+        }
+    }
+
+    /// The outputs as Internet radio names and orders them: the panel first, then
+    /// HDMI, then DisplayPort, then the rest under their own descriptions.
+    pub fn named_sinks(&self) -> Vec<(String, String)> {
+        let (panel, called) = self.panel();
+        named(self.sinks(), &panel, called)
+    }
+
+    /// The inputs the same way, the codec's built-in microphone first, and its
+    /// headset jack under the name Voice Recorder gives it. The jack's source is
+    /// always there, so it is offered only while the jack is in use, which is when
+    /// the headphones take the speaker's place.
     pub fn named_sources(&self) -> Vec<(String, String)> {
-        let mic = speaker().replacen("alsa_output.", "alsa_input.", 1);
-        named(self.sources(), &mic, MIC)
+        let plugged = self.panel().1 == HEADPHONES;
+        let mut sources = named(self.sources(), MIC_SOURCE, MIC);
+        sources.retain(|(name, _)| plugged || name != HEADSET_SOURCE);
+        for (name, label) in &mut sources {
+            if name == HEADSET_SOURCE {
+                *label = HEADSET.into();
+            }
+        }
+        sources
     }
 
     fn devices(&self, class: &str) -> Vec<&Node> {
@@ -214,12 +248,15 @@ mod tests {
 
     const DUMP: &str = r#"[
       {"id": 44, "type": "PipeWire:Interface:Node", "info": {"props": {
-        "node.name": "alsa_output.platform-sound.stereo-fallback",
-        "node.description": "On-board NAU8822 Analog Output",
-        "media.class": "Audio/Sink", "alsa.card_name": "On-board Analog NAU8822"}}},
+        "node.name": "alsa_output.platform-sound.HiFi__Speaker__sink",
+        "node.description": "NAU8822 Audio Speaker",
+        "media.class": "Audio/Sink", "alsa.card_name": "Flipper One NAU8822"}}},
       {"id": 45, "type": "PipeWire:Interface:Node", "info": {"props": {
-        "node.name": "alsa_input.platform-sound.stereo-fallback",
-        "node.description": "On-board NAU8822 Analog Input", "media.class": "Audio/Source"}}},
+        "node.name": "alsa_input.platform-sound.HiFi__Mic__source",
+        "node.description": "NAU8822 Audio Internal Microphone", "media.class": "Audio/Source"}}},
+      {"id": 46, "type": "PipeWire:Interface:Node", "info": {"props": {
+        "node.name": "alsa_input.platform-sound.HiFi__Headset__source",
+        "node.description": "NAU8822 Audio Headset Microphone", "media.class": "Audio/Source"}}},
       {"id": 70, "type": "PipeWire:Interface:Node", "info": {"props": {
         "node.name": "alsa_output.platform-gadget.0.stereo-fallback",
         "node.description": "UAC2_Gadget Analog Stereo",
@@ -251,7 +288,7 @@ mod tests {
         "output-port-id": 110, "input-port-id": 100}},
       {"id": 40, "type": "PipeWire:Interface:Metadata", "metadata": [
         {"subject": 0, "key": "default.audio.sink",
-         "value": {"name": "alsa_output.platform-sound.stereo-fallback"}}]}
+         "value": {"name": "alsa_output.platform-sound.HiFi__Speaker__sink"}}]}
     ]"#;
 
     #[test]
@@ -259,10 +296,10 @@ mod tests {
         let g = Graph::parse(DUMP).unwrap();
         let sinks: Vec<u64> = g.sinks().iter().map(|n| n.id).collect();
         assert_eq!(sinks, [44]);
-        assert_eq!(g.sources().len(), 1);
+        assert_eq!(g.sources().len(), 2);
         assert_eq!(g.gadget("Audio/Sink").map(|n| n.id), Some(70));
         assert_eq!(g.gadget("Audio/Source").map(|n| n.id), Some(71));
-        assert_eq!(g.default_sink, "alsa_output.platform-sound.stereo-fallback");
+        assert_eq!(g.default_sink, "alsa_output.platform-sound.HiFi__Speaker__sink");
     }
 
     /// Every app's stream goes to the PC, a mono one on both sides, but not the PC's
@@ -290,14 +327,28 @@ mod tests {
             node("bluez_output.AA_BB.1", "Headphones"),
             node("alsa_output.platform-dp0-sound.stereo-fallback", "DisplayPort Digital Output"),
             node("alsa_output.platform-hdmi-sound.stereo-fallback", "HDMI Digital Output"),
-            node("alsa_output.platform-sound.stereo-fallback", "On-board NAU8822 Analog Output"),
+            node("alsa_output.platform-sound.HiFi__Speaker__sink", "NAU8822 Audio Speaker"),
         ];
         let named =
-            named(nodes.iter().collect(), "alsa_output.platform-sound.stereo-fallback", SPEAKER);
+            named(nodes.iter().collect(), "alsa_output.platform-sound.HiFi__Speaker__sink", SPEAKER);
         let labels: Vec<&str> = named.iter().map(|(_, l)| l.as_str()).collect();
         assert_eq!(labels, [SPEAKER, "HDMI", "DisplayPort", "Headphones"]);
         let g = Graph::parse(DUMP).unwrap();
         let sources = g.named_sources();
-        assert_eq!(sources[0], ("alsa_input.platform-sound.stereo-fallback".into(), MIC.into()));
+        assert_eq!(sources[0], (MIC_SOURCE.into(), MIC.into()));
+        assert_eq!(sources.len(), 1, "the jack's source only while it is in use");
+        assert_eq!(g.panel(), (speaker(), SPEAKER));
+    }
+
+    /// With a plug in the jack the headphones are the panel, and the jack's own
+    /// microphone is offered.
+    #[test]
+    fn a_plug_in_the_jack_brings_the_headphones_and_the_headset_mic() {
+        let phones = speaker().replace("__Speaker__", "__Headphones__");
+        let g = Graph::parse(&DUMP.replace(&speaker(), &phones)).unwrap();
+        assert_eq!(g.panel(), (phones.clone(), HEADPHONES));
+        assert_eq!(g.named_sinks()[0], (phones.clone(), HEADPHONES.into()));
+        assert_eq!(g.named_sources()[1], (HEADSET_SOURCE.into(), HEADSET.into()));
+        assert!(Graph::is_panel(&phones) && Graph::is_panel(&speaker()));
     }
 }

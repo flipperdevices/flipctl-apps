@@ -601,6 +601,14 @@ impl App for Bridge {
     fn tick(&mut self, _: &mut Ui) {
         self.take();
         self.seen = self.watch.seen.lock().unwrap().clone();
+        // A plug in the jack swaps the speaker for the headphones, and the PC's sound
+        // goes with it rather than showing as Off.
+        let panel = self.graph().map(|g| g.panel().0);
+        if let (Some(from), Some(panel)) = (&self.from_pc, panel) {
+            if Graph::is_panel(from) && *from != panel {
+                self.from_pc = Some(panel);
+            }
+        }
         self.route();
         if let Some((from, to)) = &self.meters {
             let fall = |shown: f32, peak: u32| db(peak).max(shown - FALL_DB);

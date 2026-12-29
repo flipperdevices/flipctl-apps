@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use crate::graph::{speaker, Graph, OURS};
+use crate::graph::{Graph, OURS};
 
 /// How long a loopback buffers, in ms: enough to ride out a busy moment, little enough
 /// that the PC's picture and the Flipper's sound stay together.
@@ -242,7 +242,7 @@ impl Watch {
                 let speaker = graph
                     .as_ref()
                     .ok()
-                    .and_then(|g| g.node_named(&speaker()).map(|n| n.id))
+                    .and_then(|g| g.node_named(&g.panel().0).map(|n| n.id))
                     .and_then(|id| get_volume(id).map(|v| (id, v)));
                 let now = Seen { connected: udc_state() == "configured", speaker, graph };
                 *s.lock().unwrap() = now;
