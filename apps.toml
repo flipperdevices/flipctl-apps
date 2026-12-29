@@ -169,9 +169,9 @@ icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAQAAAC1QeVaAAAASU
 name = "Speed test"
 path = "Network/speedtest-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/speedtest-aarch64.fap.AppImage"
-version = "1.0.1"
+version = "1.0.2"
 size = 19356168
-sha256 = "9f459ba173fc3a3222fccbe0f9742f6a5181b5e82fd106ed105af2424996834c"
+sha256 = "039e47fba236fb77e99064d4fac78a64aec0d95b714be4702807e44bbc7fb503"
 icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAATklEQVR42sWSORIAIAgDhf//eW0slAFBGlNCQrjGaEJsAMAliohbgYXIwc3fBFFHWi3Qdtt5AFoV2eVo5ryLDs7TXJVWs9m1/TkvN/yLCRxnU8Xm2QNGAAAAAElFTkSuQmCC"
 
 [[app]]
