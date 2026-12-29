@@ -98,7 +98,7 @@ class Manifests(unittest.TestCase):
                 "icon": "ignored.png",
                 "audio": True,
                 "back_leaves": True,
-                "apt": ["mpv", "foo"],
+                "apt": ["mpv"],
                 "size": "320x200",
                 "version": "1.2.0",
                 "pip": ["requests"],
@@ -113,7 +113,7 @@ class Manifests(unittest.TestCase):
         self.assertEqual(back["wayland"], "./AppRun")
         self.assertEqual(back["icon"], "thing.png")
         self.assertEqual(back["name"], 'Say "hi"')
-        self.assertEqual(back["apt"], ["mpv", "foo"])
+        self.assertNotIn("apt", back)
         self.assertEqual(back["size"], "320x200")
         self.assertEqual(back["version"], "1.2.0")
         self.assertTrue(back["audio"])

@@ -292,7 +292,6 @@ drops anything, and the scan runs in a unit that can reach the GPIO and the USB 
 | `wayland` | The command. In the source it is what the bundler turns into the bundle's entry point; in the bundle it is `./AppRun`, and flipctl only needs it non-empty. |
 | `icon` | A PNG beside the manifest, drawn on the app's row: 14px wide, the alpha is the shape, and a strip of 14px frames animates while the row is selected, like the menu's own icons. Without one the bundler puts in its own. |
 | `size` | `"320x200"` for a program that insists on drawing at its own size. The output is made that shape and the frame is scaled to the panel. |
-| `apt` | Debian packages the app needs from the device. flipctl checks them with dpkg before the first launch and offers the install. |
 | `audio` | Links the PipeWire sockets into the app's runtime directory and pins the panel's sink. |
 | `status` | flipctl paints its own status strip over the app's frame, for a program that cannot draw one. An app on the framework draws the real bar itself and leaves this off. |
 | `back_leaves` | `true` has Back send the app straight to the background, for a program not written for the panel. Leave it out otherwise: the app gets Back, goes back a step through its own screens, and on its first one asks flipctl for the background with `POST /leave`, which the framework and the runtimes do for it. |
@@ -343,8 +342,8 @@ to `~/Apps` as it stands by `--apps`, with nothing to build.
 `apps/Test Tools/network-leds.fap.py` is the menu. Each draws with the panel's own
 widgets through the `flipctl` module its runtime carries, which compiles the pages in
 `crates/flipctl-app/ui/pages.slint` at run time.
-Both runtimes run the device's own interpreter, `python3` or `nodejs` from their `apt`,
-and carry only the drawing stack.
+Both runtimes run the device's own interpreter, `python3` or `nodejs`, which every
+image installs, and carry only the drawing stack.
 
 Build rows with the module's constructors rather than as plain dicts. A Python row
 handed to Slint must carry every field of its struct: one left out reaches the body as
@@ -396,8 +395,8 @@ program's link surface is checked on the way: a framework app needs `libc`, `lib
 and `libgcc_s` and nothing else, and anything more fails the build by name.
 `SOURCE_DATE_EPOCH` is the commit's time, so two builds of one tree give one hash.
 
-An app can carry programs of its own as well as name them in `apt`, from two
-places, each pinned by checksum in a lock file beside the manifest:
+An app carries every program it runs, since the device installs nothing for it. They
+come from two places, each pinned by checksum in a lock file beside the manifest:
 
 | File | What | Unpacked by |
 |---|---|---|
@@ -411,10 +410,10 @@ AppRun puts first on PATH and a library in the directory it puts first on
 itself. glibc is never carried: a program cannot bring its own loader.
 
 What to carry is a size question, and the cheapest answer is often to carry no
-program at all. The radio used `mpv` from `apt`, which only the Desktop image has;
-bundling it would have dragged ffmpeg's whole dependency fan-out in (measured: 118
-packages, 177 MB extracted), so the radio now fetches, decodes and plays in its own
-binary and needs nothing. The speed test carries its four, about 28 MB, because
+program at all. The radio used to run the device's `mpv`, which only the Desktop
+image has; bundling it would have dragged ffmpeg's whole dependency fan-out in
+(measured: 118 packages, 177 MB extracted), so the radio now fetches, decodes and
+plays in its own binary and needs nothing. The speed test carries its four, about 28 MB, because
 none of them is in any image.
 
 ## Publishing

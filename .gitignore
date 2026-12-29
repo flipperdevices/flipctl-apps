@@ -4,3 +4,6 @@ target/
 # Python bytecode from the host tools.
 __pycache__/
 *.pyc
+
+# Debian packages fetch-debs.sh unpacks for a build.
+apps/*/runtime/
