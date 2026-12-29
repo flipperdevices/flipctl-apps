@@ -100,6 +100,9 @@ struct Fpv {
     /// Which of the addresses the Link page shows, and the page Back returns to from it.
     link_at: usize,
     link_from: View,
+    /// The channel list has just opened and its cursor is still to go to the channel
+    /// on screen.
+    cursor_due: bool,
 }
 
 impl Fpv {
@@ -132,6 +135,7 @@ impl Fpv {
             stream: None,
             link_at: 0,
             link_from: View::Info,
+            cursor_due: false,
         }
     }
 
@@ -189,6 +193,18 @@ impl Fpv {
         let page = video_page(lumas, &osd, self.fit, self.tone, self.levels, readout);
         lag::drawn(frame.t);
         page
+    }
+
+    /// Put the opened channel list's cursor on the channel on screen. The key that
+    /// opens the list comes with the picture's page state, so the list's own is set
+    /// by the first call that has it: that key coming up, or the clock.
+    fn place_cursor(&mut self, ui: &mut Ui) {
+        if self.view != View::Channels || !std::mem::take(&mut self.cursor_due) {
+            return;
+        }
+        if let Some(i) = self.radio().and_then(|r| viewing(&r.shared)) {
+            ui.select(i);
+        }
     }
 
     fn channel_list(&self, s: &Shared) -> Page {
@@ -475,7 +491,10 @@ impl App for Fpv {
             (View::Video, Key::Right) => self.step(&s, 1),
             (View::Video, Key::Up) => self.jump(&s, -1),
             (View::Video, Key::Down) => self.jump(&s, 1),
-            (View::Video, Key::Ok) => self.show(View::Channels),
+            (View::Video, Key::Ok) => {
+                self.show(View::Channels);
+                self.cursor_due = true;
+            }
             (View::Video, Key::Edit) => self.hidden = true,
             (View::Channels, Key::Edit) => self.show(View::Info),
             (View::Video, Key::Run) => self.show(View::Setup),
@@ -496,7 +515,12 @@ impl App for Fpv {
         Some(Duration::from_millis(250))
     }
 
-    fn tick(&mut self, _: &mut Ui) {
+    fn key_up(&mut self, _: Key, ui: &mut Ui) {
+        self.place_cursor(ui);
+    }
+
+    fn tick(&mut self, ui: &mut Ui) {
+        self.place_cursor(ui);
         self.ticks += 1;
         if let State::Starting(rx) = &self.state {
             match rx.try_recv() {
