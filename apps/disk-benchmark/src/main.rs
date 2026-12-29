@@ -13,8 +13,7 @@ mod bench;
 mod disks;
 mod place;
 
-use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
@@ -65,22 +64,20 @@ struct Bench {
     report: Option<Shared>,
     job: Option<Job>,
     scanned: Instant,
-    /// Free and total bytes of partitions nobody mounted, by `probe_key`, from a
-    /// moment's read-only mount; None while that is under way.
-    probes: Arc<Mutex<HashMap<String, Option<Result<(u64, u64), String>>>>>,
+    /// Free and total bytes of the filesystem holding a path.
+    space_of: Box<dyn Fn(&Path) -> std::io::Result<(u64, u64)>>,
 }
 
-/// A partition as the probe cache knows it: a card swapped for another in the same
-/// slot is a different one.
-fn probe_key(p: &disks::Part) -> String {
-    format!("{} {} {} {}", p.name, p.size, p.fs, p.label)
+/// The disk chosen at first: the internal UFS, else the first.
+fn first_choice(disks: &[Disk]) -> usize {
+    disks.iter().position(|d| d.kind == "UFS").unwrap_or(0)
 }
 
 impl Bench {
     fn new(disks: Vec<Disk>) -> Self {
         Self {
+            chosen: first_choice(&disks),
             disks,
-            chosen: 0,
             size: 2,
             view: View::Disks,
             home: std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| "/home/user".into()),
@@ -88,7 +85,7 @@ impl Bench {
             report: None,
             job: None,
             scanned: Instant::now(),
-            probes: Arc::default(),
+            space_of: Box::new(place::space),
         }
     }
 
@@ -96,41 +93,24 @@ impl Bench {
         self.disks.get(self.chosen)
     }
 
-    /// Free and total bytes where the test file would go: asked of the mount, or of
-    /// the probe for a partition nobody mounted. None while the probe runs.
-    fn space(&self) -> Option<Result<(u64, u64), String>> {
-        let part = self.disk()?.target(&self.home)?;
-        match part.mounts.first() {
-            Some(m) => Some(place::space(m).map_err(|e| e.to_string())),
-            None => self.probes.lock().unwrap().get(&probe_key(part)).cloned().flatten(),
-        }
+    fn target(&self) -> Option<&disks::Part> {
+        self.disk()?.target(&self.home)
     }
 
-    /// Probe the chosen disk's partition if nobody has it mounted and it has not been
-    /// asked yet.
-    fn probe(&self) {
-        let Some(part) = self.disk().and_then(|d| d.target(&self.home)) else { return };
-        if !part.mounts.is_empty() || self.running() {
-            return;
-        }
-        let key = probe_key(part);
-        let mut probes = self.probes.lock().unwrap();
-        if probes.contains_key(&key) {
-            return;
-        }
-        probes.insert(key.clone(), None);
-        let (part, probes) = (part.clone(), self.probes.clone());
-        std::thread::spawn(move || {
-            let got = place::probe(&part);
-            probes.lock().unwrap().insert(key, Some(got));
-            flipctl_app::redraw();
-        });
+    /// Free and total bytes where the test file would go, asked of the mount. None
+    /// for a partition nobody mounted: it is not mounted just to ask, and a run that
+    /// mounts it checks the room itself.
+    fn space(&self) -> Option<std::io::Result<(u64, u64)>> {
+        Some((self.space_of)(self.target()?.mounts.first()?))
     }
 
-    /// The sizes the free space has room for, none until it is known.
+    /// The sizes the free space has room for, every size where it is not known yet.
     fn fits(&self) -> Vec<usize> {
-        let Some(Ok((room, _))) = self.space() else { return vec![] };
-        (0..SIZES.len()).filter(|&i| SIZES[i] + place::MARGIN <= room).collect()
+        match self.space() {
+            Some(Ok((room, _))) => (0..SIZES.len()).filter(|&i| SIZES[i] + place::MARGIN <= room).collect(),
+            None if self.target().is_some() => (0..SIZES.len()).collect(),
+            _ => vec![],
+        }
     }
 
     /// The size chosen, or the largest that fits when it does not.
@@ -176,11 +156,10 @@ impl Bench {
     fn rescan(&mut self) {
         let name = self.disk().map(|d| d.name.clone());
         self.disks = disks::scan(&Sys::default());
-        self.chosen = name.and_then(|n| self.disks.iter().position(|d| d.name == n)).unwrap_or(0);
+        self.chosen = name
+            .and_then(|n| self.disks.iter().position(|d| d.name == n))
+            .unwrap_or_else(|| first_choice(&self.disks));
         self.scanned = Instant::now();
-        // A partition that went away is asked again when it comes back.
-        let here: Vec<String> = self.disks.iter().flat_map(|d| d.parts.iter().map(probe_key)).collect();
-        self.probes.lock().unwrap().retain(|k, v| v.is_none() || here.contains(k));
     }
 
     fn disk_rows(&self) -> Vec<Row> {
@@ -201,8 +180,7 @@ impl Bench {
                 let space = self.space();
                 rows.push(match &space {
                     Some(Ok((free, total))) => pair("Free", format!("{} of {}", size(*free), size(*total))),
-                    Some(Err(_)) => pair("Free", "cannot mount"),
-                    None => pair("Free", "checking"),
+                    _ => pair("Free", "-"),
                 });
                 let file = match (self.bytes(), space) {
                     (Some(b), _) => gib(b),
@@ -322,9 +300,6 @@ impl App for Bench {
     fn tick(&mut self, _: &mut Ui) {
         if self.view == View::Disks && self.scanned.elapsed() >= RESCAN {
             self.rescan();
-        }
-        if self.view == View::Disks {
-            self.probe();
         }
         if !self.running() {
             if let Some(mut job) = self.job.take() {
@@ -511,7 +486,7 @@ mod tests {
         for (name, app) in [
             ("disks", Bench::new(vec![ufs(), sd()])),
             ("disks-sd", {
-                let mut a = probed(Bench::new(vec![ufs(), sd()]), Ok((12 << 30, 32 << 30)));
+                let mut a = Bench::new(vec![ufs(), sd()]);
                 a.chosen = 1;
                 a
             }),
@@ -525,7 +500,8 @@ mod tests {
 
     #[test]
     fn keys_choose_disk_and_size() {
-        let mut app = probed(Bench::new(vec![ufs(), sd()]), Ok((30 << 30, 32 << 30)));
+        let mut app = Bench::new(vec![ufs(), sd()]);
+        app.space_of = Box::new(|_| Ok((30 << 30, 32 << 30)));
         let mut ui = Ui::default();
         app.key(Key::Right, &mut ui);
         assert_eq!(app.chosen, 1);
@@ -538,23 +514,23 @@ mod tests {
         }
     }
 
-    /// What a probe of the SD card found, as though it had run.
-    fn probed(app: Bench, got: Result<(u64, u64), String>) -> Bench {
-        app.probes.lock().unwrap().insert(probe_key(&sd().parts[0]), Some(got));
+    /// A disk mounted on a filesystem with this much room.
+    fn roomy(bytes: u64) -> Bench {
+        let mut app = Bench::new(vec![ufs()]);
+        app.space_of = Box::new(move |_| Ok((bytes, 32 << 30)));
         app
     }
 
     /// Only sizes the free space has room for, the margin left over.
     #[test]
     fn only_sizes_that_fit_are_offered() {
-        let small = |bytes: u64| probed(Bench::new(vec![sd()]), Ok((bytes, 32 << 30)));
-        let app = small(600 << 20);
+        let app = roomy(600 << 20);
         assert_eq!(app.fits(), [0, 1]);
         assert_eq!(app.bytes(), Some(512 << 20), "the largest that fits stands in for 1 GiB");
-        let app = small(500 << 20);
+        let app = roomy(500 << 20);
         assert_eq!(app.fits(), [0]);
         assert_eq!(app.buttons()[3], "", "no Size with one size");
-        let app = small(300 << 20);
+        let app = roomy(300 << 20);
         assert_eq!((app.bytes(), app.can_run()), (None, false));
         assert_eq!(app.buttons()[4], "", "no Run without room");
         let rows: Vec<String> = app.disk_rows().into_iter().map(|r| r.value).collect();
@@ -562,17 +538,19 @@ mod tests {
     }
 
     #[test]
-    fn nothing_to_run_until_the_probe_answers() {
-        let app = Bench::new(vec![sd()]);
-        app.probes.lock().unwrap().insert(probe_key(&sd().parts[0]), None);
-        let values = |app: &Bench| app.disk_rows().into_iter().map(|r| r.value).collect::<Vec<_>>();
-        assert!(values(&app).contains(&"checking".into()));
-        assert_eq!(app.buttons()[4], "");
-        let app = probed(Bench::new(vec![sd()]), Err("mount: wrong fs type".into()));
-        assert!(values(&app).contains(&"cannot mount".into()));
-        assert!(!app.can_run());
-        let app = probed(Bench::new(vec![sd()]), Ok((12 << 30, 32 << 30)));
-        assert!(values(&app).contains(&"12.0G of 32.0G".into()));
+    fn a_disk_nobody_mounted_is_not_mounted_to_ask() {
+        let mut app = Bench::new(vec![sd()]);
+        app.space_of = Box::new(|_| panic!("asked the space of a disk nobody mounted"));
+        let values: Vec<String> = app.disk_rows().into_iter().map(|r| r.value).collect();
+        assert!(values.contains(&"-".into()), "{values:?}");
+        assert!(values.contains(&"1 GiB".into()), "{values:?}");
+        assert_eq!(app.fits().len(), SIZES.len(), "the run checks the room when it mounts");
         assert!(app.can_run());
+    }
+
+    #[test]
+    fn the_ufs_is_chosen_first() {
+        assert_eq!(Bench::new(vec![sd(), ufs()]).chosen, 1);
+        assert_eq!(Bench::new(vec![sd()]).chosen, 0);
     }
 }

@@ -66,20 +66,10 @@ fn base(part: &Part, home: &Path) -> Option<PathBuf> {
     part.mounts.first().cloned()
 }
 
-/// Free and total bytes on a partition nobody has mounted: mounted read-only for
-/// the moment it takes to ask, at the place a run would mount it.
-pub fn probe(part: &Part) -> Result<(u64, u64), String> {
-    let point = Path::new(MOUNTS).join(&part.name);
-    let point_s = point.to_string_lossy().to_string();
-    sudo(&["mkdir", "-p", &point_s])?;
-    let dev = format!("/dev/{}", part.name);
-    let mounted = sudo(&["mount", "-o", "ro,noatime", &dev, &point_s]);
-    let space = mounted.clone().and_then(|()| space(&point).map_err(|e| e.to_string()));
-    if mounted.is_ok() {
-        let _ = sudo(&["umount", &point_s]);
-    }
-    let _ = sudo(&["rmdir", &point_s]);
-    space
+/// Remove a mount point and the folder it was made in, which `mkdir -p` made too.
+/// The folder stays while it holds anything else.
+fn unmake(point: &str) {
+    let _ = sudo(&["rmdir", point, MOUNTS]);
 }
 
 impl Place {
@@ -104,7 +94,7 @@ impl Place {
                 }
                 let dev = format!("/dev/{}", part.name);
                 if let Err(e) = sudo(&["mount", "-o", &options, &dev, &point_s]) {
-                    let _ = sudo(&["rmdir", &point_s]);
+                    unmake(&point_s);
                     return Err(e);
                 }
                 place.mounted = Some(point.clone());
@@ -154,7 +144,7 @@ impl Place {
         if let Some(point) = self.mounted.take() {
             let point = point.to_string_lossy().to_string();
             if sudo(&["umount", &point]).is_ok() {
-                let _ = sudo(&["rmdir", &point]);
+                unmake(&point);
             }
         }
         self.file = PathBuf::new();
