@@ -374,7 +374,7 @@ def main(argv: list[str]) -> None:
     st.add_argument("--binary", type=Path, help="the cross-built program, for a crate")
     st.add_argument("--version", required=True, help="what X-AppImage-Version says")
     st.add_argument("--repo", type=Path, default=HERE.parent.parent, help="the repository root, for the licenses")
-    st.add_argument("--framework", type=Path, help="the flipctl-slint checkout the app pins, for the widgets and fonts")
+    st.add_argument("--framework", type=Path, help="the flipctl checkout the app pins, for the widgets and fonts")
     st.add_argument("--theme", type=Path, help="theme.slint generated from that checkout, for a runtime")
     args = parser.parse_args(argv)
     if args.command == "stage":

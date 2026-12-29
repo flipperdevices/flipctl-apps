@@ -453,16 +453,16 @@ update of `apps.toml`.
 
 ## The framework
 
-`flipctl-app`, in flipctl-slint's `crates/`, is what an app draws with. A Rust app
+`flipctl-app`, in flipctl's `crates/`, is what an app draws with. A Rust app
 takes it as a dependency and as a build dependency, by git at a revision it pins:
 
     [dependencies]
-    flipctl-app = { git = "https://github.com/flipperdevices/flipctl-slint", rev = "<sha>" }
+    flipctl-app = { git = "https://github.com/flipperdevices/flipctl", rev = "<sha>" }
     slint = { version = "1.17", default-features = false, features = [
         "compat-1-2", "backend-winit-wayland", "renderer-software", "std" ] }
 
     [build-dependencies]
-    flipctl-app = { git = "https://github.com/flipperdevices/flipctl-slint", rev = "<sha>", features = ["build"] }
+    flipctl-app = { git = "https://github.com/flipperdevices/flipctl", rev = "<sha>", features = ["build"] }
 
 Every mention names the same revision, and moving to a newer framework is changing
 it in each and running `cargo update -p flipctl-app`. An app without a crate (a

@@ -12,7 +12,7 @@ from.
 | `ci/test.sh` | everything CI runs |
 
 The framework an app draws with, `flipctl-app`, lives in
-[flipctl-slint](https://github.com/flipperdevices/flipctl-slint). Each app pins the
+[flipctl](https://github.com/flipperdevices/flipctl). Each app pins the
 revision it builds against: a crate by `git` and `rev` in its `Cargo.toml`, anything
 else in a `framework.lock` beside its manifest. A change to the framework reaches an
 app when its pin is moved, never before.

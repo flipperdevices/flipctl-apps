@@ -12,7 +12,7 @@
 #   tools/appimage/build.sh --all           every app under apps/
 #   tools/appimage/build.sh --check FILE    list a bundle's squashfs and assert its shape
 #   tools/appimage/build.sh --framework apps/radio
-#                                           fetch the flipctl-slint revision an app pins
+#                                           fetch the flipctl revision an app pins
 #                                           and print where it is
 #   tools/appimage/build.sh --native ...    the same, using the host's own tools
 #
@@ -26,7 +26,7 @@
 # target/appimage/tools. SOURCE_DATE_EPOCH is the commit's time, so two builds of one
 # tree give one hash.
 #
-# The framework is flipctl-slint at the revision each app pins: a crate in its
+# The framework is flipctl at the revision each app pins: a crate in its
 # Cargo.toml, which cargo fetches itself, and anything else in a framework.lock. The
 # bundle takes the font licenses from it, and a runtime its widgets and theme too.
 # FLIPCTL_FRAMEWORK names a checkout to use instead, for changing both at once.
@@ -57,7 +57,7 @@ TOOL=appimagetool-x86_64
 # that name on a machine whose own gcc is already the right one.
 XTARGET_ARG=(--target "$TARGET")
 RELDIR=$TARGET/release
-FRAMEWORK_URL=https://github.com/flipperdevices/flipctl-slint
+FRAMEWORK_URL=https://github.com/flipperdevices/flipctl
 # The framework as the bundle container sees it, mounted per app.
 FW_MOUNT=()
 
@@ -110,7 +110,7 @@ preflight_cross() {
 # build` falls back to the classic builder and says so on every run, and
 # DOCKER_BUILDKIT=1 fails outright rather than helping. Held rather than streamed: on
 # a good build the classic builder's notice is the only thing said, and a bad one has
-# to be read in full. Same lines as flipctl-slint's build_deploy.sh, for the same reason.
+# to be read in full. Same lines as flipctl's build_deploy.sh, for the same reason.
 docker_image() {
     local tag=$1 dockerfile=$2 context=$3
     local image said
