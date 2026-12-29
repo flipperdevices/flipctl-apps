@@ -24,6 +24,7 @@ mod address;
 mod cdp;
 mod page;
 mod strip;
+mod text;
 mod view;
 
 use std::cell::RefCell;
@@ -171,7 +172,7 @@ impl App {
     }
 
     fn type_address(&mut self) {
-        self.kb = Some(keyboard::TextInput::new("Address", &self.url));
+        self.kb = Some(keyboard::TextInput::new("Address", &text::drawable(&self.url)));
         self.typing = Typing::Address;
     }
 
@@ -179,9 +180,9 @@ impl App {
     /// field, in letters the panel can draw.
     fn type_into(&mut self, field: &cdp::Field) {
         let label =
-            font::fit(&font::ascii(&field.label), PANEL_W as i32 - 2 * metric::KB_INPUT_PAD);
+            font::fit(&text::drawable(&field.label), PANEL_W as i32 - 2 * metric::KB_INPUT_PAD);
         let title = if label.is_empty() { "Text".to_string() } else { label };
-        self.kb = Some(keyboard::TextInput::new(&title, &font::ascii(&field.value)));
+        self.kb = Some(keyboard::TextInput::new(&title, &text::drawable(&field.value)));
         self.typing = Typing::Field;
     }
 
@@ -363,7 +364,7 @@ impl App {
         };
         vec![
             "Browser error".into(),
-            font::fit(&font::ascii(why), metric::MODAL_W - radius::BOX * 2).into(),
+            font::fit(&text::drawable(why), metric::MODAL_W - radius::BOX * 2).into(),
         ]
     }
 }

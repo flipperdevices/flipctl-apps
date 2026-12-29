@@ -9,6 +9,7 @@
 use flipctl_app::font;
 use flipctl_app::theme::PANEL_W;
 
+use crate::text;
 use crate::view::Mark;
 
 /// The tab row: a pixel of the strip's grey above tabs 14 tall.
@@ -226,7 +227,7 @@ pub fn step(tabs: usize, active: usize, from: Item, dir: (i32, i32)) -> Option<I
 /// `text` cut to `room`, and never on a space: "the free .." reads as a word
 /// missing, and a trailing space is measured a pixel short, so it overran.
 fn cut(text: &str, room: i32) -> String {
-    let fitted = font::fit(&font::ascii(text), room);
+    let fitted = font::fit(&text::drawable(text), room);
     match fitted.strip_suffix("..") {
         Some(head) if head.ends_with(' ') => format!("{}..", head.trim_end()),
         _ => fitted,
