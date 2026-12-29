@@ -262,9 +262,9 @@ icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAQk
 name = "Voice recorder"
 path = "Media/recorder-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/recorder-aarch64.fap.AppImage"
-version = "1.0.0"
+version = "1.0.1"
 size = 7563784
-sha256 = "e5a6c548acf36c959834c3b447bde60918b9c965a85a1e81ea1973a6f28e2c5f"
+sha256 = "b48b6a20aec74fb0516ba07c0158350df8e21b97ec4f3d9798e4476ab2645b5f"
 icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAQAAAC1QeVaAAAAPUlEQVR4nGNggIH/cIgB/jMYwiGG9H+GSjj8Tx2d/7HohCuAcJAhKZLo/kSyF919aHx0Y7EAHMIEJLEYCgCkO0FgKhNKdAAAAABJRU5ErkJggg=="
 
 [[app]]
