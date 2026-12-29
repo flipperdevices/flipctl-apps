@@ -4,13 +4,13 @@
 # point: a language costs a bundle in the folder, and flipctl knows nothing about
 # either of them. A script named `*.js` asks for `js` because that is its extension.
 name = "JavaScript Runtime"
-version = "1.0.0"
+version = "1.0.1"
 icon = "icon.png"
 provides = "js"
 wayland = "./AppRun"
-# Node is the device's own, as python3 is for the other runtime: what the bundle
-# carries is the drawing stack, not a second interpreter.
-apt = ["nodejs"]
+# Node is the device's own, as python3 is for the other runtime: every image
+# installs it, so what the bundle carries is the drawing stack, not a second
+# interpreter.
 # flipctl paints the real status bar into the frame, rather than the app drawing a
 # strip of its own with nothing in it.
 status = true
