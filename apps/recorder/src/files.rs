@@ -48,18 +48,60 @@ pub fn list(dir: &Path) -> Vec<Take> {
     takes
 }
 
-/// The name for the next take, without its extension: one past the highest number
-/// any take of any format already has, so a deleted take's number is not handed
-/// out again and the newest take is always the last by name.
+/// The file that keeps the highest take number issued so far. A dotfile, so the
+/// Files list never shows it.
+const COUNTER: &str = ".counter";
+
+/// The number for the next take: one past the saved counter and one past the
+/// highest take still in the folder. The saved counter is what keeps a deleted
+/// take's number from being handed out again.
+pub fn next_number(saved: Option<u32>, highest: u32) -> u32 {
+    saved.unwrap_or(0).max(highest).saturating_add(1)
+}
+
+/// The name of a take, without its extension.
+pub fn take_name(number: u32) -> String {
+    format!("{PREFIX}{number:03}")
+}
+
+/// The name the next take will get, without its extension.
 pub fn next_name(dir: &Path) -> String {
-    let highest = std::fs::read_dir(dir)
+    take_name(next_number(load_counter(dir), highest_present(dir)))
+}
+
+/// The name for a new take, without its extension, and the counter moves past it.
+pub fn allocate_name(dir: &Path) -> String {
+    let highest = highest_present(dir);
+    let number = next_number(load_counter(dir), highest);
+    save_counter(dir, number);
+    take_name(number)
+}
+
+/// The highest number in any take of any format in `dir`, 0 when there is none.
+fn highest_present(dir: &Path) -> u32 {
+    std::fs::read_dir(dir)
         .into_iter()
         .flatten()
         .filter_map(Result::ok)
         .filter_map(|e| number(&e.file_name().to_string_lossy()))
         .max()
-        .unwrap_or(0);
-    format!("{PREFIX}{:03}", highest + 1)
+        .unwrap_or(0)
+}
+
+/// The saved counter, seeded from the takes already in the folder the first time.
+fn load_counter(dir: &Path) -> Option<u32> {
+    let saved = std::fs::read_to_string(dir.join(COUNTER)).ok().and_then(|s| s.trim().parse().ok());
+    let floor = saved.unwrap_or(0).max(highest_present(dir));
+    if saved != Some(floor) {
+        save_counter(dir, floor);
+    }
+    Some(floor)
+}
+
+/// A write that fails leaves the folder as it was: the next number then comes
+/// from the takes still there.
+fn save_counter(dir: &Path, issued: u32) {
+    let _ = std::fs::write(dir.join(COUNTER), format!("{issued}\n"));
 }
 
 /// The counter in a take's file name, `F1-REC-012.wav` is 12.
@@ -164,6 +206,35 @@ mod tests {
     fn a_missing_folder_starts_at_one() {
         assert_eq!(next_name(Path::new("/nonexistent/recorder")), "F1-REC-001");
         assert!(list(Path::new("/nonexistent/recorder")).is_empty());
+    }
+
+    #[test]
+    fn the_next_number_never_goes_behind_the_saved_one() {
+        assert_eq!(next_number(None, 0), 1);
+        assert_eq!(next_number(None, 7), 8, "existing takes seed the counter");
+        assert_eq!(next_number(Some(2), 1), 3, "002 was deleted, 003 is next");
+        assert_eq!(next_number(Some(2), 5), 6, "a higher take wins over the counter");
+        assert_eq!(take_name(8), "F1-REC-008");
+    }
+
+    #[test]
+    fn deleting_the_highest_take_does_not_free_its_number() {
+        let dir = std::env::temp_dir().join(format!("recorder-counter-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        for f in ["F1-REC-001.wav", "F1-REC-002.ogg"] {
+            std::fs::write(dir.join(f), b"").unwrap();
+        }
+        assert_eq!(next_name(&dir), "F1-REC-003");
+        std::fs::remove_file(dir.join("F1-REC-002.ogg")).unwrap();
+        assert_eq!(next_name(&dir), "F1-REC-003", "still 003 after 002 is deleted");
+        assert_eq!(allocate_name(&dir), "F1-REC-003");
+        std::fs::write(dir.join("F1-REC-003.wav"), b"").unwrap();
+        std::fs::remove_file(dir.join("F1-REC-003.wav")).unwrap();
+        assert_eq!(next_name(&dir), "F1-REC-004", "still 004 after 003 is deleted");
+        let names: Vec<_> = list(&dir).into_iter().map(|t| t.name).collect();
+        assert_eq!(names, ["F1-REC-001.wav"]);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
