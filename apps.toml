@@ -74,9 +74,9 @@ icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAT0
 name = "FPV Receiver"
 path = "SDR/fpv-aarch64.fap.AppImage"
 url = "https://github.com/flipperdevices/flipctl-apps/releases/download/apps/fpv-aarch64.fap.AppImage"
-version = "1.0.1"
-size = 7916040
-sha256 = "2b645286ef0d5b2e57b750358930244c4e1d6c07fbae453ea6a7ade4fea784e7"
+version = "1.1.0"
+size = 8284680
+sha256 = "ead13ed119324812bd332f21698243015b8bb73e610ae0ebef18e7f71b9b5c8b"
 icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAASklEQVR42mP8////fwYoYGRkZGTAA5DVMhGjARnA1DKhm0QIYFWLzwCChmNTgE2MkRjNRIcBskZcTmQh20/k+pHsUGUcoimHFAAAyEJP3FNhMp0AAAAASUVORK5CYII="
 
 [[app]]
