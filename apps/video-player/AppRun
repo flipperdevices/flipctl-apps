@@ -28,6 +28,7 @@ cat >"$FONTCONFIG_FILE" <<FONTS
 </fontconfig>
 FONTS
 ROOT=${1:-$HOME}
+export VIDEO_ROOT="$ROOT"
 LIST=$PWD/playlist
 
 # Bounded on purpose: a full card would otherwise make the app look hung while find

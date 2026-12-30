@@ -31,7 +31,128 @@ end
 
 -- ASS takes { and } as its own, and a filename is somebody else's string.
 local function escape(s)
-    return s:gsub("\\", "\\\\"):gsub("{", "\\{"):gsub("}", "\\}")
+    -- A word joiner after a literal backslash keeps \N and \n on one row.
+    return s:gsub("\\", "\\\226\129\160"):gsub("{", "\\{"):gsub("}", "\\}")
+end
+
+-- At size 13 Unifont fits 36 narrow cells after the cursor, with a little
+-- room to spare. Allow a full-width glyph for non-ASCII. mpv can use Lua 5.2,
+-- so step over UTF-8 continuation bytes without relying on the utf8 library.
+local ROW_CELLS = 36
+
+local function width(text)
+    local cells = 0
+    for c in text:gmatch("[^\128-\191]") do
+        cells = cells + (c:byte() < 128 and 1 or 2)
+    end
+    return cells
+end
+
+-- Keep a prefix or suffix without cutting through a UTF-8 character.
+local function take(text, room, from_end)
+    local used = 0
+    local keep = from_end and width(text) - room or room
+    for pos, c in text:gmatch("()([^\128-\191])") do
+        if from_end and used >= keep then return text:sub(pos) end
+        used = used + (c:byte() < 128 and 1 or 2)
+        if not from_end and used > keep then return text:sub(1, pos - 1) end
+    end
+    return from_end and "" or text
+end
+
+local function fit_label(label, room, prefer_tail)
+    if width(label) <= room then return label end
+    local dir, name = label:match("^(.*)/([^/]+)$")
+    dir, name = dir or "", name or label
+    local folder = ""
+    if dir ~= "" then
+        -- Leave the name intact when possible. Keep at least a short hint
+        -- even when the filename itself is too long.
+        local budget = math.max(8, room - width(name) - 1)
+        if width(dir) > budget then
+            local tail = take(dir, budget - 2, true)
+            local words = tail:match("^.-%s+(.+)$")
+            dir = ".." .. (words and width(words) >= 6 and words or tail)
+        end
+        folder = dir .. "/"
+        room = room - width(folder)
+    end
+    if width(name) > room then
+        -- If the middle cut hid an episode number, show the end instead.
+        if prefer_tail then return folder .. ".." .. take(name, room - 2, true) end
+        -- The last few characters usually hold the take number and extension.
+        local tail = take(name, 8, true)
+        local head = take(name, room - 2 - width(tail))
+        name = head .. ".." .. tail
+    end
+    return folder .. name
+end
+
+local function label_counts(rows)
+    local counts = {}
+    for _, label in ipairs(rows) do
+        counts[label] = (counts[label] or 0) + 1
+    end
+    return counts
+end
+
+-- Grow matching labels by one folder at a time. Keep the playlist itself
+-- intact: only the text on the panel needs to change.
+local function distinguish_labels()
+    local dirs = {}
+    local root = (os.getenv("VIDEO_ROOT") or ""):gsub("/+$", "")
+    for i, path in ipairs(files) do
+        dirs[i] = (path:match("^(.*)/") or ""):gsub("/+$", "")
+    end
+
+    repeat
+        local counts = label_counts(labels)
+        local changed = false
+        for i, label in ipairs(labels) do
+            if counts[label] > 1 and dirs[i] then
+                local dir = dirs[i]
+                local parent = dir == root and "." or basename(dir)
+                dirs[i] = dir ~= root and dir:match("^(.*)/") or nil
+                labels[i] = parent:gsub("[\r\n]+", " ") .. "/" .. label
+                changed = true
+            end
+        end
+    until not changed
+
+    -- Compare the alternate endings within each group of matching rows.
+    -- A copy and its original may end up with the same ending, even though
+    -- the longer endings separate episodes within each group.
+    local full, short, first, split = labels, {}, {}, {}
+    for i, label in ipairs(full) do
+        short[i] = fit_label(label, ROW_CELLS)
+    end
+    local initial = label_counts(short)
+    labels = {}
+    for i, label in ipairs(short) do
+        labels[i] = label
+        if initial[label] > 1 then
+            local ending = fit_label(full[i], ROW_CELLS, true)
+            first[label] = first[label] or ending
+            if ending ~= first[label] then split[label] = true end
+            labels[i] = ending
+        end
+    end
+
+    -- Number remaining collisions. Check again because a real name can
+    -- itself start with a row number.
+    local numbered = {}
+    repeat
+        local counts = label_counts(labels)
+        local changed = false
+        for i, label in ipairs(labels) do
+            if counts[label] > 1 and not numbered[i] then
+                local prefix = i .. ": "
+                labels[i] = prefix .. fit_label(full[i], ROW_CELLS - #prefix, split[short[i]])
+                numbered[i] = true
+                changed = true
+            end
+        end
+    until not changed
 end
 
 local function load_list(path)
@@ -166,10 +287,10 @@ local function draw()
                 "{\\an7\\pos(0,%d)\\bord0\\shad0\\1c&H000000&\\p1}m 0 0 l %d 0 l %d %d l 0 %d{\\p0}",
                 y - 1, W, W, ROW, ROW)
             out[#out + 1] = string.format(
-                "{\\an7\\pos(2,%d)\\fs13\\bord0\\shad0\\1c&HFFFFFF&}> %s", y, name)
+                "{\\an7\\pos(2,%d)\\q2\\fs13\\bord0\\shad0\\1c&HFFFFFF&}> %s", y, name)
         else
             out[#out + 1] = string.format(
-                "{\\an7\\pos(2,%d)\\fs13\\bord0\\shad0\\1c&H000000&}  %s", y, name)
+                "{\\an7\\pos(2,%d)\\q2\\fs13\\bord0\\shad0\\1c&H000000&}  %s", y, name)
         end
     end
     mp.set_osd_ass(W, H, table.concat(out, "\n"))
@@ -279,4 +400,5 @@ mp.register_event("end-file", function(event)
 end)
 
 load_list(mp.get_opt("browser-list") or "")
+distinguish_labels()
 show_list()
