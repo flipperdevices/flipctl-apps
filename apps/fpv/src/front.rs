@@ -8,9 +8,10 @@
 
 use crate::dsp::chroma::{luma_taps, ChromaDemod, NTSC_FSC, PAL_FSC};
 use crate::dsp::fm::Discriminator;
+use crate::dsp::follow::{Follower, Levels};
 use crate::dsp::halfband::{ComplexHalfBand, ComplexHalfBands, RealLowPass};
-use crate::dsp::linesync::LineSync;
-use crate::dsp::shift::{QuarterShift, SCALE};
+use crate::dsp::linesync::{Carrier, LineSync};
+use crate::dsp::shift::{Leak, QuarterShift, SCALE};
 use crate::dsp::video::{line_omega, Standard, Video};
 use crate::dsp::IQ_RATE;
 use rustfft::num_complex::Complex32;
@@ -39,6 +40,8 @@ pub struct VideoBlock {
     pub video20: Vec<f32>,
     pub cr: Vec<f32>,
     pub ci: Vec<f32>,
+    /// The colour carrier's phase at their first sample, in turns.
+    pub phase: f64,
 }
 
 impl VideoBlock {
@@ -72,7 +75,7 @@ impl Colour {
             self.ntsc = ntsc;
             self.demod = ChromaDemod::new(if ntsc { NTSC_FSC } else { PAL_FSC }, IQ_RATE);
         }
-        self.demod.process(&block.video20, &mut block.cr, &mut block.ci);
+        block.phase = self.demod.process(&block.video20, &mut block.cr, &mut block.ci);
     }
 }
 
@@ -109,14 +112,22 @@ const PART: usize = 4096;
 pub struct Front {
     rate: f64,
     shift: QuarterShift,
+    leak: Leak,
     decimator: Decimator,
     disc: Discriminator,
+    /// Instead of `disc` at 20 Msps. Above, the half-bands leave it no time.
+    pub follower: Option<Follower>,
     afc: Afc,
     /// Above 20 Msps, the end of the last block short of a group of four samples.
     tail: Vec<i16>,
     re: Vec<f32>,
     im: Vec<f32>,
     phase: Vec<f32>,
+}
+
+/// A line at 20 Msps.
+fn line_samples(std: Standard) -> f64 {
+    1280.0 * line_omega(std)
 }
 
 impl Front {
@@ -126,12 +137,14 @@ impl Front {
         Front {
             rate,
             shift: QuarterShift::new(),
+            leak: Leak::default(),
             decimator: match (rate / IQ_RATE) as u32 {
                 1 => Decimator::None,
                 2 => Decimator::Half(ComplexHalfBand::new()),
                 _ => Decimator::Quarter(ComplexHalfBands::new()),
             },
             disc: Discriminator::new(DEVIATION, IQ_RATE),
+            follower: (rate == IQ_RATE).then(|| Follower::new(DEVIATION, IQ_RATE)),
             afc: Afc::new(),
             tail: Vec::new(),
             re: Vec::new(),
@@ -142,6 +155,14 @@ impl Front {
 
     pub fn rate(&self) -> f64 {
         self.rate
+    }
+
+    /// What the back knows of the video, for the follower.
+    pub fn set_video(&mut self, ntsc: bool, levels: Levels) {
+        if let Some(f) = &mut self.follower {
+            f.set_line(line_samples(if ntsc { Standard::Ntsc } else { Standard::Pal }));
+            f.levels = levels;
+        }
     }
 
     /// The channel moved, by retuning: what auto-tune measured no longer holds.
@@ -159,12 +180,18 @@ impl Front {
             self.im.clear();
             // Above 20 Msps the shift goes straight into the half-bands
             match &mut self.decimator {
-                Decimator::None => self.shift.process(iq, &mut self.re, &mut self.im),
+                Decimator::None => {
+                    self.shift.process(iq, &mut self.re, &mut self.im);
+                    self.leak.process(&mut self.re, &mut self.im);
+                }
                 Decimator::Half(hb) => quarter(&mut self.tail, iq, &mut |iq| hb.process_quarter(iq, SCALE, &mut self.re, &mut self.im)),
                 Decimator::Quarter(hb) => quarter(&mut self.tail, iq, &mut |iq| hb.process_quarter(iq, SCALE, &mut self.re, &mut self.im)),
             }
             let from = self.phase.len();
-            self.disc.process(&self.re, &self.im, &mut self.phase);
+            match &mut self.follower {
+                Some(f) => f.process(&self.re, &self.im, &mut self.phase),
+                None => self.disc.process(&self.re, &self.im, &mut self.phase),
+            }
             self.afc.add(&self.phase[from..]);
         }
         // Handed on by swapping buffers, not copying
@@ -280,8 +307,10 @@ impl Back {
         let v = &mut self.video;
         // Blocks made while colour was off carry none
         let colour = v.colour && video.cr.len() == self.y.len();
-        self.sync.run(&self.y, &video.cr, &video.ci, colour, &mut |line, cr, ci, locked| {
-            let r = v.line(line, cr, ci);
+        let carrier = Carrier { phase: video.phase, step: if ntsc { NTSC_FSC } else { PAL_FSC } * 2.0 / IQ_RATE };
+        self.sync.run(&self.y, &video.cr, &video.ci, colour.then_some(carrier), &mut |line, cr, ci, carrier, locked| {
+            v.line_locked = locked > HLOCKED;
+            let r = v.line(line, cr, ci, carrier);
             if r.field_done {
                 field(v, locked);
             }
@@ -438,6 +467,12 @@ impl Scanner {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lines_have_the_standards_lengths() {
+        assert_eq!(line_samples(Standard::Pal), 1280.0);
+        assert!((line_samples(Standard::Ntsc) - 20e6 / 15734.264).abs() < 1e-6);
+    }
 
     #[test]
     fn the_plan_covers_every_channel_once() {

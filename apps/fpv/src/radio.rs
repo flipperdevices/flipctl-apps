@@ -4,24 +4,29 @@
 //     that changes (the rate cannot change during one). It copies each block into a pooled
 //     buffer and hands it over without waiting; with no room the block is dropped and counted,
 //     never stalling USB.
+//     At 20 Msps it gets both antennas and passes on the better one.
+//   gain (a slow core): the gain, by the level the reader measured.
 //   front (one fast core): scanning at 80 Msps, then checking at 20 Msps which of the channels
 //     that stand out carry video; or a channel's video, and auto-tune.
 //   colour (a slow core): the colour carrier from the front's video.
-//   back (another fast core): line sync and fields, woven into frames for the window.
-//   post (the slow cores): the optional clean-up of the latest frame.
+//   back (another fast core): line sync and fields.
+//   weave (whatever the others leave of the fast cores): each field's picture, and those woven
+//     into frames for the window.
 //
 // The window reads Shared and sends Commands.
 
 use crate::birria::{Device, Gain, ANTENNA_AUTO};
 use crate::channels::{self, Channel};
 use crate::dsp::video::{Standard, HEIGHT, WIDTH};
+use crate::dsp::follow::Levels;
+use crate::dsp::render::{Lines, Look, Renderer};
 use crate::front::{candidates, view_offset, Back, Colour, Front, ScanStep, Scanner, VideoBlock, HLOCKED, SCAN_RATE, VIEW_RATE};
+use crate::gain::{self, Agc, Antennas, Meter, Reading};
 use crate::pin;
 use crossbeam_channel::{bounded, Receiver, RecvTimeoutError, Sender, TrySendError};
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicI64, AtomicU32, AtomicU64, AtomicU8, AtomicUsize, Ordering::Relaxed};
-use crate::post::Post;
 use crate::weave::Weave;
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -30,13 +35,15 @@ use std::time::{Duration, Instant};
 /// samples instead of working through a backlog that the picture would trail by.
 const IQ_BLOCKS: usize = 32;
 const VIDEO_BLOCKS: usize = 64;
+/// Fields waiting to be woven; one more is dropped.
+const FIELDS: usize = 2;
 pub const NOT_VIEWING: usize = usize::MAX;
 
 pub enum Command {
     View(usize),
     Scan,
     Gain(Gain),
-    /// Restart the stream on the antenna in Shared::antenna.
+    /// Take the antenna in Shared::antenna: at once at 20 Msps, else the stream restarts.
     Antenna,
 }
 
@@ -52,11 +59,8 @@ pub struct Frame {
 }
 
 pub struct Shared {
-    /// The latest field, and the latest cleaned-up frame.
+    /// The latest frame.
     pub frame: Mutex<Frame>,
-    frame_ready: Condvar,
-    pub post_frame: Mutex<Frame>,
-    pub post: AtomicBool,
     /// Whether the picture is stretched across, which sets the size its lumas are made at.
     pub fill: AtomicBool,
     /// Per channel, dB above the median of the last sweep.
@@ -80,9 +84,19 @@ pub struct Shared {
     /// Video::good_fields of the decoder.
     good_fields: AtomicU32,
     pub ntsc: AtomicBool,
+    /// Moving rows made from four lines of the field, not two.
+    pub sharp: AtomicBool,
+    pub look: Mutex<Look>,
+    /// Colour as in Black and white: 0 faded out on a weak signal, 1 always there, 2 never.
+    pub grey: AtomicU8,
+    /// The video's sync tip and blanking, two f32s' bits, for the carrier follower; 0 while
+    /// not known.
+    levels: AtomicU64,
     /// Decode colour; and whether the last field had it.
     pub colour: AtomicBool,
     pub has_colour: AtomicBool,
+    /// How many ColourUses there are. (Changed in flipctl's copy.)
+    colour_uses: Mutex<usize>,
     pub signal_hz: AtomicI64,
     /// Settings the window changes: Standard as 0 Auto, 1 PAL, 2 NTSC.
     pub standard: AtomicU8,
@@ -90,7 +104,11 @@ pub struct Shared {
     pub afc: AtomicBool,
     pub to_strongest: AtomicBool,
     pub auto_gain: AtomicBool,
-    /// The gain in use, packed: LNA, LPF and digital in the low three bytes.
+    /// What the gain control goes by, and whether the channel is new to it and the antennas.
+    meter: Mutex<Meter>,
+    new_level: AtomicBool,
+    new_antenna: AtomicBool,
+    /// The gain wanted, by the control or by hand, packed: LNA, LPF and digital in the low three bytes.
     pub gain: AtomicU32,
     /// Viewing rate: 20 or 40 Msps.
     pub view_rate: AtomicU32,
@@ -111,6 +129,15 @@ impl Shared {
         let _ = self.nudge.fetch_update(Relaxed, Relaxed, |b| Some((f32::from_bits(b) + v).to_bits()));
     }
 
+    fn set_levels(&self, l: Levels) {
+        self.levels.store(u64::from(l.tip.to_bits()) << 32 | u64::from(l.blank.to_bits()), Relaxed);
+    }
+
+    fn levels(&self) -> Levels {
+        let b = self.levels.load(Relaxed);
+        Levels { tip: f32::from_bits((b >> 32) as u32), blank: f32::from_bits(b as u32) }
+    }
+
     fn take_nudge(&self) -> f32 {
         f32::from_bits(self.nudge.swap(0f32.to_bits(), Relaxed))
     }
@@ -126,6 +153,27 @@ impl Shared {
 
     fn fail(&self, e: String) {
         *self.error.lock().unwrap() = Some(e);
+    }
+}
+
+/// Colour is decoded while one of these lives: the stream has one while it is watched and
+/// a recording for its length. (Changed in flipctl's copy.)
+pub struct ColourUse(Arc<Shared>);
+
+impl ColourUse {
+    pub fn new(shared: &Arc<Shared>) -> ColourUse {
+        let mut uses = shared.colour_uses.lock().unwrap();
+        *uses += 1;
+        shared.colour.store(true, Relaxed);
+        ColourUse(shared.clone())
+    }
+}
+
+impl Drop for ColourUse {
+    fn drop(&mut self) {
+        let mut uses = self.0.colour_uses.lock().unwrap();
+        *uses -= 1;
+        self.0.colour.store(*uses > 0, Relaxed);
     }
 }
 
@@ -154,6 +202,20 @@ fn decoder_cpus() -> [Option<usize>; 3] {
         Some(None) => [None; 3],
         None => [Some(4), Some(5), Some(3)],
     }
+}
+
+/// A field on its way from the back to the weave.
+struct Field {
+    lines: Lines,
+    t: u64,
+}
+
+/// A field's picture, for the weave.
+struct Picture {
+    image: Vec<u8>,
+    lines: usize,
+    lowered: bool,
+    t: u64,
 }
 
 struct Pool<T> {
@@ -202,10 +264,7 @@ impl Radio {
 
         let shared = Arc::new(Shared {
             frame: Mutex::new(Frame { pixels: vec![0; WIDTH * HEIGHT * 3], serial: 0, t: 0, lumas: Vec::new(), fill: false }),
-            frame_ready: Condvar::new(),
-            post_frame: Mutex::new(Frame { pixels: vec![0; WIDTH * HEIGHT * 3], serial: 0, t: 0, lumas: Vec::new(), fill: false }),
             fill: AtomicBool::new(false),
-            post: AtomicBool::new(false),
             powers: Mutex::new(vec![None; all.len()]),
             video: Mutex::new(vec![None; all.len()]),
             scan_progress: AtomicU32::new(0f32.to_bits()),
@@ -221,14 +280,22 @@ impl Radio {
             field_lines: AtomicI32::new(0),
             good_fields: AtomicU32::new(0),
             ntsc: AtomicBool::new(false),
+            sharp: AtomicBool::new(true),
+            look: Mutex::new(Look::default()),
+            grey: AtomicU8::new(0),
+            levels: AtomicU64::new(0),
             colour: AtomicBool::new(colour),
             has_colour: AtomicBool::new(false),
+            colour_uses: Mutex::new(0),
             signal_hz: AtomicI64::new(0),
             standard: AtomicU8::new(0),
             invert: AtomicBool::new(false),
             afc: AtomicBool::new(true),
             to_strongest: AtomicBool::new(true),
             auto_gain: AtomicBool::new(true),
+            meter: Mutex::new(Meter::default()),
+            new_level: AtomicBool::new(true),
+            new_antenna: AtomicBool::new(true),
             gain: AtomicU32::new(0),
             view_rate: AtomicU32::new(VIEW_RATE as u32),
             antenna: AtomicU8::new(ANTENNA_AUTO),
@@ -257,6 +324,13 @@ impl Radio {
             threads.push(std::thread::Builder::new().name("fpv-usb".into()).spawn(move || reader(&device, &shared, &pool, &iq_tx, &iq_old)).unwrap());
         }
         {
+            let (device, shared) = (device.clone(), shared.clone());
+            threads.push(std::thread::Builder::new().name("fpv-gain".into()).spawn(move || {
+                pin::pin_to(&[0, 1, 2, 3]);
+                gain_loop(&device, &shared, gain);
+            }).unwrap());
+        }
+        {
             let (device, shared, repaint, video_pool) = (device.clone(), shared.clone(), repaint.clone(), video_pool.clone());
             threads.push(std::thread::Builder::new().name("fpv-front".into()).spawn(move || {
                 if let Some(cpu) = front_cpu {
@@ -274,11 +348,25 @@ impl Radio {
                 colour_loop(&shared, colour_rx, colour_tx, video_pool);
             }).unwrap());
         }
+        let (field_tx, field_rx) = bounded::<Field>(FIELDS);
+        let field_pool = Pool::new(FIELDS + 2, || Field { lines: Lines::new(), t: 0 });
+        // Two threads, so that each has a whole field's time
+        let (picture_tx, picture_rx) = bounded::<Picture>(1);
+        let picture_pool = Pool::new(3, || Picture { image: vec![0; WIDTH * HEIGHT * 3], lines: 0, lowered: false, t: 0 });
+        {
+            let (shared, pool, pictures) = (shared.clone(), field_pool.clone(), picture_pool.clone());
+            threads.push(std::thread::Builder::new().name("fpv-picture".into()).spawn(move || {
+                pin::pin_to(&[5, 6, 7]);
+                pin::yield_to_others();
+                picture_loop(&shared, field_rx, pool, picture_tx, pictures);
+            }).unwrap());
+        }
         {
             let (shared, repaint) = (shared.clone(), repaint.clone());
-            threads.push(std::thread::Builder::new().name("fpv-post".into()).spawn(move || {
-                pin::pin_to(&[0, 1, 2, 3]);
-                post_loop(&shared, &*repaint);
+            threads.push(std::thread::Builder::new().name("fpv-weave".into()).spawn(move || {
+                pin::pin_to(&[5, 6, 7]);
+                pin::yield_to_others();
+                weave_loop(&shared, picture_rx, picture_pool, &*repaint);
             }).unwrap());
         }
         {
@@ -287,7 +375,7 @@ impl Radio {
                 if let Some(cpu) = back_cpu {
                     pin::pin(cpu);
                 }
-                back_loop(&shared, video_rx, video_pool, &*repaint);
+                back_loop(&shared, video_rx, video_pool, field_tx, field_pool);
             }).unwrap());
         }
         Ok(Radio { shared, device, cmd: Some(cmd_tx), threads })
@@ -303,7 +391,6 @@ impl Radio {
 impl Drop for Radio {
     fn drop(&mut self) {
         self.shared.quit.store(true, Relaxed);
-        self.shared.frame_ready.notify_all();
         self.device.cancel();
         self.cmd = None;
         for t in self.threads.drain(..) {
@@ -321,9 +408,6 @@ fn reader(device: &Device, shared: &Shared, pool: &Pool<Block>, iq_tx: &Sender<B
             shared.fail(format!("Sample rate {} Msps: {e}", rate / 1_000_000));
             return;
         }
-        if let Err(e) = device.set_antenna(shared.antenna.load(Relaxed)) {
-            shared.fail(format!("Antenna: {e}"));
-        }
         // The chip's channel filter at 20 Msps only: there it keeps neighbours from folding
         // in, but at 40 its band ends at -13.7 MHz and the channel sits at -10, so it cuts
         // the picture's lower half off. (Changed in flipctl's copy.)
@@ -332,9 +416,16 @@ fn reader(device: &Device, shared: &Shared, pool: &Pool<Block>, iq_tx: &Sender<B
         }
         shared.channel_filter_active.store(device.channel_filter_active(), Relaxed);
         debug_log(format_args!("stream at {} Msps", rate / 1_000_000));
+        // Filtered samples come from both antennas whether asked for or not
+        let both = rate == 20_000_000 && device.channel_filter_active();
+        let antenna = shared.antenna.load(Relaxed);
+        if let Err(e) = device.set_both(both).and_then(|()| if both { Ok(()) } else { device.set_antenna(antenna) }) {
+            shared.fail(format!("Antenna: {e}"));
+        }
         let first = std::sync::atomic::AtomicBool::new(true);
-        let result = device.read(
-            |iq| {
+        // The library's half-band at 20 Msps gives 16 bits
+        let full_scale = if rate == 20_000_000 { 32768.0 } else { 8192.0 };
+        let deliver = |iq: &[i16]| {
                 let n = (iq.len() / 2) as u64;
                 if first.swap(false, Relaxed) {
                     debug_log(format_args!("first samples"));
@@ -364,12 +455,41 @@ fn reader(device: &Device, shared: &Shared, pool: &Pool<Block>, iq_tx: &Sender<B
                         pool.put(block);
                     }
                 }
-            },
-            |_| {
-                debug_log(format_args!("device gap"));
-                shared.gaps.fetch_add(1, Relaxed);
-            },
-        );
+        };
+        let gap = |_| {
+            debug_log(format_args!("device gap"));
+            shared.gaps.fetch_add(1, Relaxed);
+        };
+        let head = |iq: &[i16]| Reading::of(&iq[..iq.len().min(2 * READING)], full_scale);
+        let result = if both {
+            let mut antennas = Antennas::new();
+            device.read_both(
+                |iq| {
+                    let seen = iq.map(head);
+                    if shared.new_antenna.swap(false, Relaxed) {
+                        antennas.restart();
+                    }
+                    let best = antennas.choose(seen);
+                    let used = match shared.antenna.load(Relaxed) {
+                        ANTENNA_AUTO => best,
+                        a => usize::from(a).min(1),
+                    };
+                    shared.antenna_used.store(used as u8, Relaxed);
+                    shared.meter.lock().unwrap().add(seen[used]);
+                    deliver(iq[used]);
+                },
+                gap,
+            )
+        } else {
+            device.read(
+                |iq| {
+                    shared.antenna_used.store(device.antenna(), Relaxed);
+                    shared.meter.lock().unwrap().add(head(iq));
+                    deliver(iq);
+                },
+                gap,
+            )
+        };
         if let Err(e) = result {
             if shared.quit.load(Relaxed) {
                 return;
@@ -377,6 +497,48 @@ fn reader(device: &Device, shared: &Shared, pool: &Pool<Block>, iq_tx: &Sender<B
             shared.fail(format!("The stream stopped: {e}"));
             std::thread::sleep(Duration::from_secs(1));
         }
+    }
+}
+
+/// The samples of a block that its level and carrier are read from.
+const READING: usize = 2048;
+
+/// Keep the gain: what the window asks for by hand, else what the level asks for. A scan's
+/// sweep compares channels, so it runs at the gain it starts with.
+fn gain_loop(device: &Device, shared: &Shared, start: Gain) {
+    // Between readings, and for a change to have reached the samples
+    const EVERY: Duration = Duration::from_millis(50);
+    const SETTLE: Duration = Duration::from_millis(10);
+    let mut agc = Agc::default();
+    let mut set = start;
+    let mut apply = |g: Gain| {
+        if g == set {
+            return;
+        }
+        match device.set_gain(g) {
+            Ok(()) => {
+                debug_log(format_args!("gain {}/{}/{}", g.lna, g.lpf, g.digital));
+                set = g;
+            }
+            Err(e) if e.code == crate::birria::BUSY => {}
+            Err(e) => shared.fail(format!("Gain: {e}")),
+        }
+        std::thread::sleep(SETTLE);
+        // Read before the change
+        shared.meter.lock().unwrap().take();
+    };
+    while !shared.quit.load(Relaxed) {
+        std::thread::sleep(EVERY);
+        let seen = shared.meter.lock().unwrap().take();
+        if shared.new_level.swap(false, Relaxed) {
+            // Partly the last channel's
+            agc.restart();
+        } else if shared.auto_gain.load(Relaxed) && shared.rate.load(Relaxed) != SCAN_RATE as u32 {
+            if let Some(next) = seen.and_then(|s| agc.next(gain::total(shared.gain()), s)) {
+                shared.set_gain(gain::codes(next));
+            }
+        }
+        apply(shared.gain());
     }
 }
 
@@ -476,11 +638,6 @@ fn front_loop(
     // Where the chip is tuned while viewing: auto-tune moves it
     let center = std::cell::Cell::new(0.0f64);
     let mut scanner = Scanner::new(SCAN_RATE);
-    // Auto gain is the library's AGC. A scan compares channel powers, so it holds the gain
-    // manual while one runs; the sliders follow the AGC's codes, read every GAIN_EVERY blocks.
-    const GAIN_EVERY: u64 = 8;
-    let mut auto_applied: Option<bool> = None;
-    let mut blocks = 0u64;
     let mut mode = Mode::Idle;
     let mut last_view = 0usize;
     // When the stream was asked to change rate, to ask again if it has not
@@ -523,8 +680,11 @@ fn front_loop(
         set_rate(rate, asked);
         center.set(all[index].hz() - view_offset(rate));
         tune(center.get());
+        shared.new_level.store(true, Relaxed);
+        shared.new_antenna.store(true, Relaxed);
         front.reset_afc();
         shared.take_nudge();
+        shared.set_levels(Levels::default());
     };
     let view = |index: usize, front: &mut Front, mode: &mut Mode, last_view: &mut usize, asked: &mut Instant| {
         let rate = shared.view_rate.load(Relaxed) as f64;
@@ -553,19 +713,13 @@ fn front_loop(
                     tune(scanner.start(all.iter().map(Channel::hz).collect()));
                     mode = Mode::Scan;
                 }
+                // Both antennas are there already at 20 Msps, and the reader takes the other
+                Command::Antenna if shared.rate.load(Relaxed) == 20_000_000 && shared.channel_filter_active.load(Relaxed) => {}
                 Command::Antenna => {
                     debug_log(format_args!("antenna {}: restart", shared.antenna.load(Relaxed)));
                     device.cancel();
                 }
-                Command::Gain(g) => {
-                    match device.set_gain(g) {
-                        Ok(()) => {
-                            debug_log(format_args!("gain {}/{}/{}", g.lna, g.lpf, g.digital));
-                            shared.set_gain(g)
-                        }
-                        Err(e) => shared.fail(format!("Gain: {e}")),
-                    }
-                }
+                Command::Gain(g) => shared.set_gain(g),
             }
         }
         let block = match iq_rx.recv_timeout(Duration::from_millis(100)) {
@@ -584,24 +738,6 @@ fn front_loop(
             }
             iq_pool.put(block);
             continue;
-        }
-        let auto = shared.auto_gain.load(Relaxed) && !matches!(mode, Mode::Scan);
-        if auto_applied != Some(auto) {
-            let applied = if auto { device.set_auto_gain() } else { device.set_gain(shared.gain()) };
-            match applied {
-                Ok(()) => auto_applied = Some(auto),
-                Err(e) if e.code == crate::birria::BUSY => {}
-                Err(e) => shared.fail(format!("Gain: {e}")),
-            }
-        }
-        blocks += 1;
-        if blocks % GAIN_EVERY == 0 {
-            if auto {
-                if let Ok(g) = device.gain_codes() {
-                    shared.set_gain(g);
-                }
-            }
-            shared.antenna_used.store(device.antenna(), Relaxed);
         }
         match mode {
             Mode::Idle => {}
@@ -646,6 +782,7 @@ fn front_loop(
                     Ok(mut video) => {
                         video.clear();
                         video.t = block.t;
+                        front.set_video(shared.ntsc.load(Relaxed), shared.levels());
                         front.process(&block.iq, &mut video);
                         if let Err(TrySendError::Full(video)) = video_tx.try_send(video) {
                             shared.lost_video.fetch_add(n_video, Relaxed);
@@ -718,42 +855,6 @@ fn front_loop(
     }
 }
 
-/// The latest frame through the clean-up, while it is switched on; frames that arrive while
-/// one is being processed are skipped.
-fn post_loop(shared: &Shared, repaint: &(dyn Fn() + Send + Sync)) {
-    let mut post = Post::new();
-    let mut pixels = vec![0u8; WIDTH * HEIGHT * 3];
-    let mut out = vec![0u8; WIDTH * HEIGHT * 3];
-    let mut seen = 0u64;
-    let mut t: u64;
-    while !shared.quit.load(Relaxed) {
-        {
-            let mut f = shared.frame.lock().unwrap();
-            while f.serial == seen && !shared.quit.load(Relaxed) {
-                f = shared.frame_ready.wait_timeout(f, Duration::from_millis(200)).unwrap().0;
-            }
-            seen = f.serial;
-            if !shared.post.load(Relaxed) {
-                continue;
-            }
-            pixels.copy_from_slice(&f.pixels);
-            t = f.t;
-        }
-        post.process(&pixels, &mut out);
-        let fill = shared.fill.load(Relaxed);
-        let lumas = crate::picture::lumas_for(&out, if fill { crate::picture::Fit::Fill } else { crate::picture::Fit::Box });
-        {
-            let mut p = shared.post_frame.lock().unwrap();
-            p.pixels.copy_from_slice(&out);
-            p.serial += 1;
-            p.t = t;
-            p.lumas = lumas;
-            p.fill = fill;
-        }
-        repaint();
-    }
-}
-
 /// Every block passes here in order, and gets colour while it is switched on.
 fn colour_loop(shared: &Shared, rx: Receiver<VideoBlock>, tx: Sender<VideoBlock>, pool: Pool<VideoBlock>) {
     let mut colour = Colour::new();
@@ -769,12 +870,10 @@ fn colour_loop(shared: &Shared, rx: Receiver<VideoBlock>, tx: Sender<VideoBlock>
     }
 }
 
-fn back_loop(shared: &Shared, video_rx: Receiver<VideoBlock>, video_pool: Pool<VideoBlock>, repaint: &(dyn Fn() + Send + Sync)) {
+fn back_loop(shared: &Shared, video_rx: Receiver<VideoBlock>, video_pool: Pool<VideoBlock>, fields: Sender<Field>, field_pool: Pool<Field>) {
     let mut back = Back::new();
     let mut standard = Standard::Auto;
-    // Each field woven into a frame here, once, for the window and the clean-up alike
-    let mut weave = Weave::new();
-    let mut woven = vec![0u8; WIDTH * HEIGHT * 3];
+    let mut channel = (NOT_VIEWING, false);
     for video in video_rx.iter() {
         let want = match shared.standard.load(Relaxed) {
             1 => Standard::Pal,
@@ -785,25 +884,26 @@ fn back_loop(shared: &Shared, video_rx: Receiver<VideoBlock>, video_pool: Pool<V
             standard = want;
             back.set_standard(want);
         }
+        // A scan's check of a channel starts from nothing known, as a new channel does
+        let on = (shared.viewing.load(Relaxed), shared.scanning.load(Relaxed));
+        if on != channel || on.1 {
+            channel = on;
+            back.video.new_channel();
+        }
         back.video.invert = shared.invert.load(Relaxed);
         back.video.colour = shared.colour.load(Relaxed);
+        back.video.fade = shared.grey.load(Relaxed) == 0;
         back.video.offset = (back.video.offset + shared.take_nudge()).clamp(-1.0, 1.0);
         crate::lag::depth(2, video_rx.len());
         let t = video.t;
         back.process(&video, &mut |v, locked| {
-            weave.process(&v.pixels, v.active_lines(), v.field_lowered, &mut woven);
-            let fill = shared.fill.load(Relaxed);
-            let lumas = crate::picture::lumas_for(&woven, if fill { crate::picture::Fit::Fill } else { crate::picture::Fit::Box });
-            {
-                let mut f = shared.frame.lock().unwrap();
-                f.pixels.copy_from_slice(&woven);
-                f.serial += 1;
-                f.t = t;
-                f.lumas = lumas;
-                f.fill = fill;
+            if let Ok(mut field) = field_pool.rx.try_recv() {
+                v.copy_to(&mut field.lines);
+                field.t = t;
+                if let Err(TrySendError::Full(field)) = fields.try_send(field) {
+                    field_pool.put(field);
+                }
             }
-            crate::lag::published(t);
-            shared.frame_ready.notify_all();
             if t > 0 && shared.good_fields.load(Relaxed) == 0 && v.good_fields > 0 {
                 debug_log(format_args!("first good field"));
             }
@@ -812,9 +912,47 @@ fn back_loop(shared: &Shared, video_rx: Receiver<VideoBlock>, video_pool: Pool<V
             shared.field_lines.store(v.field_lines, Relaxed);
             shared.good_fields.store(v.good_fields, Relaxed);
             shared.ntsc.store(v.effective() == Standard::Ntsc, Relaxed);
+            shared.set_levels(if locked > HLOCKED && !v.invert { v.levels() } else { Levels::default() });
             shared.has_colour.store(v.has_colour, Relaxed);
-            repaint();
         });
         video_pool.put(video);
+    }
+}
+
+fn picture_loop(shared: &Shared, fields: Receiver<Field>, pool: Pool<Field>, pictures: Sender<Picture>, picture_pool: Pool<Picture>) {
+    let mut renderer = Renderer::new();
+    for mut field in fields.iter() {
+        let mut look = *shared.look.lock().unwrap();
+        if shared.grey.load(Relaxed) == 2 {
+            look.saturation = 0;
+        }
+        let Ok(mut picture) = picture_pool.rx.recv() else { return };
+        renderer.process(&mut field.lines, &look, &mut picture.image);
+        (picture.lines, picture.lowered, picture.t) = (field.lines.lines, field.lines.lowered, field.t);
+        pool.put(field);
+        if pictures.send(picture).is_err() {
+            return;
+        }
+    }
+}
+
+fn weave_loop(shared: &Shared, pictures: Receiver<Picture>, pool: Pool<Picture>, repaint: &(dyn Fn() + Send + Sync)) {
+    let mut weave = Weave::new();
+    let mut woven = vec![0u8; WIDTH * HEIGHT * 3];
+    for picture in pictures.iter() {
+        weave.process(&picture.image, picture.lines, picture.lowered, shared.sharp.load(Relaxed), &mut woven);
+        let fill = shared.fill.load(Relaxed);
+        let lumas = crate::picture::lumas_for(&woven, if fill { crate::picture::Fit::Fill } else { crate::picture::Fit::Box });
+        {
+            let mut f = shared.frame.lock().unwrap();
+            f.pixels.copy_from_slice(&woven);
+            f.serial += 1;
+            f.t = picture.t;
+            f.lumas = lumas;
+            f.fill = fill;
+        }
+        crate::lag::published(picture.t);
+        pool.put(picture);
+        repaint();
     }
 }

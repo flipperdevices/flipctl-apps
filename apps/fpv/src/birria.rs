@@ -16,7 +16,7 @@ struct RawDevice {
 }
 
 #[repr(C)]
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, PartialEq)]
 pub struct Gain {
     pub lna: u8,
     pub lpf: u8,
@@ -44,6 +44,7 @@ struct RecoveryEvent {
 }
 
 type ReadCallback = extern "C" fn(iq: *const i16, count: u32, first_sample: u64, context: *mut c_void);
+type MultiCallback = extern "C" fn(iq: *const *const i16, channels: c_uint, count: u32, first_sample: u64, context: *mut c_void);
 type RecoveryCallback = extern "C" fn(event: *const RecoveryEvent, context: *mut c_void);
 
 /// The library's entry points, as dlsym found them.
@@ -56,13 +57,14 @@ struct Lib {
     set_sample_rate: unsafe extern "C" fn(dev: *mut RawDevice, samples_per_second: u32) -> c_int,
     set_tuner_gain_mode: unsafe extern "C" fn(dev: *mut RawDevice, manual: c_int) -> c_int,
     set_gain_codes: unsafe extern "C" fn(dev: *mut RawDevice, gain: *const Gain) -> c_int,
-    get_gain_codes: unsafe extern "C" fn(dev: *mut RawDevice, gain: *mut Gain, manual: *mut c_int) -> c_int,
     set_antenna: unsafe extern "C" fn(dev: *mut RawDevice, antenna: c_uint) -> c_int,
     get_antenna: unsafe extern "C" fn(dev: *mut RawDevice) -> c_uint,
     set_channel_filter: unsafe extern "C" fn(dev: *mut RawDevice, enabled: c_int) -> c_int,
     get_channel_filter_active: unsafe extern "C" fn(dev: *mut RawDevice) -> c_int,
     set_recovery: unsafe extern "C" fn(dev: *mut RawDevice, max_restarts: u32, callback: Option<RecoveryCallback>, context: *mut c_void) -> c_int,
     read_async: unsafe extern "C" fn(dev: *mut RawDevice, callback: ReadCallback, context: *mut c_void, transfer_count: u32, buffer_samples: u32) -> c_int,
+    set_channels: unsafe extern "C" fn(dev: *mut RawDevice, mask: c_uint) -> c_int,
+    read_async_multi: unsafe extern "C" fn(dev: *mut RawDevice, callback: MultiCallback, context: *mut c_void, transfer_count: u32, buffer_samples: u32) -> c_int,
     cancel_async: unsafe extern "C" fn(dev: *mut RawDevice) -> c_int,
 }
 
@@ -95,13 +97,14 @@ fn open_lib() -> Result<Lib, String> {
         set_sample_rate: sym!("birriasdr_set_sample_rate"),
         set_tuner_gain_mode: sym!("birriasdr_set_tuner_gain_mode"),
         set_gain_codes: sym!("birriasdr_set_gain_codes"),
-        get_gain_codes: sym!("birriasdr_get_gain_codes"),
         set_antenna: sym!("birriasdr_set_antenna"),
         get_antenna: sym!("birriasdr_get_antenna"),
         set_channel_filter: sym!("birriasdr_set_channel_filter"),
         get_channel_filter_active: sym!("birriasdr_get_channel_filter_active"),
         set_recovery: sym!("birriasdr_set_recovery"),
         read_async: sym!("birriasdr_read_async"),
+        set_channels: sym!("birriasdr_set_channels"),
+        read_async_multi: sym!("birriasdr_read_async_multi"),
         cancel_async: sym!("birriasdr_cancel_async"),
     })
 }
@@ -185,20 +188,6 @@ impl Device {
         check(unsafe { (lib().set_gain_codes)(self.raw, &gain) }, "set_gain_codes")
     }
 
-    /// Live: hand the gain to the library's AGC, which keeps the level in a window and moves
-    /// the codes along its measured table, LNA first.
-    pub fn set_auto_gain(&self) -> Result<(), Error> {
-        check(unsafe { (lib().set_tuner_gain_mode)(self.raw, 0) }, "set_tuner_gain_mode")
-    }
-
-    /// Live: the codes in force, which in automatic mode are the AGC's current choice.
-    pub fn gain_codes(&self) -> Result<Gain, Error> {
-        let mut gain = Gain::default();
-        let mut manual = 0;
-        check(unsafe { (lib().get_gain_codes)(self.raw, &mut gain, &mut manual) }, "get_gain_codes")?;
-        Ok(gain)
-    }
-
     /// Only while no read runs: at 20 and 40 Msps, take the samples after the chip's Wi-Fi
     /// channel filter rather than the stock taps. Applies at the next read.
     pub fn set_channel_filter(&self, on: bool) -> Result<(), Error> {
@@ -225,31 +214,50 @@ impl Device {
         unsafe { (lib().cancel_async)(self.raw) };
     }
 
+    /// Only while no read runs: whether the next read, of `read_both`, takes both chains.
+    pub fn set_both(&self, both: bool) -> Result<(), Error> {
+        check(unsafe { (lib().set_channels)(self.raw, if both { 3 } else { 1 }) }, "set_channels")
+    }
+
     /// Stream until cancel: `on_samples` gets interleaved I,Q blocks and `on_gap` each
     /// discontinuity, both on the calling thread, which this blocks. Recovery is on, so
     /// overruns and unreadable packets become gaps instead of ending the read.
     pub fn read<S: FnMut(&[i16]), G: FnMut(i32)>(&self, on_samples: S, on_gap: G) -> Result<(), Error> {
-        struct Ctx<S, G> {
-            samples: S,
-            gap: G,
-        }
         extern "C" fn samples<S: FnMut(&[i16]), G: FnMut(i32)>(iq: *const i16, count: u32, _first: u64, context: *mut c_void) {
             let ctx = unsafe { &mut *(context as *mut Ctx<S, G>) };
-            let block = unsafe { std::slice::from_raw_parts(iq, 2 * count as usize) };
-            (ctx.samples)(block);
+            (ctx.samples)(unsafe { std::slice::from_raw_parts(iq, 2 * count as usize) });
         }
-        extern "C" fn gap<S: FnMut(&[i16]), G: FnMut(i32)>(event: *const RecoveryEvent, context: *mut c_void) {
+        self.stream(Ctx { samples: on_samples, gap: on_gap }, |lib, raw, ctx| unsafe { (lib.read_async)(raw, samples::<S, G>, ctx, 0, 0) })
+    }
+
+    /// As `read`, with the blocks of both chains, taken at the same instants. After
+    /// `set_both(true)`, at 20 and 40 Msps.
+    pub fn read_both<S: FnMut([&[i16]; 2]), G: FnMut(i32)>(&self, on_samples: S, on_gap: G) -> Result<(), Error> {
+        extern "C" fn samples<S: FnMut([&[i16]; 2]), G: FnMut(i32)>(iq: *const *const i16, _channels: c_uint, count: u32, _first: u64, context: *mut c_void) {
+            let ctx = unsafe { &mut *(context as *mut Ctx<S, G>) };
+            (ctx.samples)([0, 1].map(|k| unsafe { std::slice::from_raw_parts(*iq.add(k), 2 * count as usize) }));
+        }
+        self.stream(Ctx { samples: on_samples, gap: on_gap }, |lib, raw, ctx| unsafe { (lib.read_async_multi)(raw, samples::<S, G>, ctx, 0, 0) })
+    }
+
+    fn stream<S, G: FnMut(i32)>(&self, mut ctx: Ctx<S, G>, read: impl FnOnce(&Lib, *mut RawDevice, *mut c_void) -> c_int) -> Result<(), Error> {
+        extern "C" fn gap<S, G: FnMut(i32)>(event: *const RecoveryEvent, context: *mut c_void) {
             let ctx = unsafe { &mut *(context as *mut Ctx<S, G>) };
             (ctx.gap)(unsafe { (*event).error });
         }
         let lib = lib();
-        let mut ctx = Ctx { samples: on_samples, gap: on_gap };
         let pctx = &mut ctx as *mut Ctx<S, G> as *mut c_void;
         check(unsafe { (lib.set_recovery)(self.raw, 8, Some(gap::<S, G>), pctx) }, "set_recovery")?;
-        let result = unsafe { (lib.read_async)(self.raw, samples::<S, G>, pctx, 0, 0) };
+        let result = read(lib, self.raw, pctx);
         unsafe { (lib.set_recovery)(self.raw, 0, None, std::ptr::null_mut()) };
         check(result, "read_async")
     }
+}
+
+/// What the library's callbacks get back.
+struct Ctx<S, G> {
+    samples: S,
+    gap: G,
 }
 
 impl Drop for Device {

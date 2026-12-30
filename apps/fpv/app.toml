@@ -9,7 +9,7 @@
 # Wi-Fi and Bluetooth are off while it runs: it claims the chip from flipctl on start,
 # and flipctl gives it back when the app ends, however it ends.
 name = "FPV Receiver"
-version = "1.0.1"
+version = "1.1.0"
 icon = "icon.png"
 wayland = "./target/release/fpv-app"
 folder = "SDR"

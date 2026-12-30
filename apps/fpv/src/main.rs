@@ -12,7 +12,9 @@
 //! 48 channels, Up and Down jump between the ones the scan found video on, and Ok opens
 //! the list.
 //!
-//! Stream, in the Setup, serves the picture in colour on the network: `stream.rs`.
+//! Stream, in the Setup, serves the picture in colour on the network: `stream.rs`. PTT
+//! records it to a file, on any page, and Auto Record does whenever there is video:
+//! `record.rs`.
 
 mod birria;
 #[allow(dead_code)]
@@ -23,14 +25,15 @@ mod lag;
 mod dsp;
 #[allow(dead_code)]
 mod front;
+mod gain;
 mod jpeg;
+mod mp4;
 mod picture;
 mod pin;
-#[allow(dead_code)]
-mod post;
 // Unchanged from the receiver, warnings and all
 #[allow(dead_code, deprecated)]
 mod radio;
+mod record;
 mod stream;
 #[allow(dead_code)]
 mod weave;
@@ -49,13 +52,16 @@ use flipctl_app::theme::PANEL_W;
 use flipctl_app::{heading, item, pair, rule, text, App, Key, Page, Row, Text, Ui};
 use picture::{Fit, Levels, Tone};
 use radio::{Command, Radio, Shared, NOT_VIEWING};
+use record::{Auto, By, Recording, Step, BITRATE, BITRATES};
 
 /// The picture at most this often. Fields arrive about every 20ms, with jitter, so a
 /// limit of 20 skipped every field that came a little early.
 const FRAME_MS: u64 = 12;
-/// The channel shown at start, rather than a scan: Raceband 1, where the drones this was
-/// built with sit. Scan is a key away.
+/// The channel shown the first time, rather than a scan: Raceband 1, where the drones this
+/// was built with sit. Later starts go to the last one watched.
 const FIRST: &str = "R1";
+/// Ticks a channel stays on screen before it is kept for the next start.
+const KEEP_AFTER: usize = 8;
 /// The gain the radio starts with, before its AGC takes over.
 const GAIN: Gain = Gain { lna: 4, lpf: 8, digital: 0 };
 
@@ -97,6 +103,16 @@ struct Fpv {
     ticks: usize,
     /// The picture on the network, while Stream is on.
     stream: Option<stream::Stream>,
+    /// The recording, and those stopped but still being saved.
+    recording: Option<Recording>,
+    saving: Vec<Recording>,
+    /// Auto Record, while it is on.
+    auto: Option<Auto>,
+    /// The channel on file, and the one on screen with the ticks it has been there.
+    kept_channel: Option<usize>,
+    on_channel: (usize, usize),
+    /// Mbit/s, for the next recording.
+    bitrate: u32,
     /// Which of the addresses the Link page shows, and the page Back returns to from it.
     link_at: usize,
     link_from: View,
@@ -133,6 +149,12 @@ impl Fpv {
             meter: RateMeter { at: Instant::now(), count: 0, rate: 0.0 },
             ticks: 0,
             stream: None,
+            recording: None,
+            saving: Vec::new(),
+            auto: None,
+            kept_channel: last_channel(),
+            on_channel: (NOT_VIEWING, 0),
+            bitrate: BITRATE,
             link_at: 0,
             link_from: View::Info,
             cursor_due: false,
@@ -176,10 +198,74 @@ impl Fpv {
         }
     }
 
+    /// Put the channel on screen on file for the next start, once it has been there for `ticks`:
+    /// not each one stepped over.
+    fn keep_channel(&mut self, s: &Shared, ticks: usize) {
+        let Some(now) = viewing(s) else { return };
+        self.on_channel = (now, if self.on_channel.0 == now { self.on_channel.1 + 1 } else { 0 });
+        if self.on_channel.1 >= ticks && self.kept_channel != Some(now) {
+            self.kept_channel = Some(now);
+            // Lost, it only costs the next start its channel
+            if let Some(path) = channel_path() {
+                let _ = path.parent().map(std::fs::create_dir_all);
+                let _ = std::fs::write(path, self.channels[now].name());
+            }
+        }
+    }
+
+    /// Start a recording of the channel on screen, if there is one and it is not already
+    /// recorded.
+    fn record(&mut self, s: &Arc<Shared>, by: By) {
+        let Some(i) = viewing(s).filter(|_| self.recording.is_none()) else { return };
+        match Recording::start(s.clone(), i, &self.channels[i].name(), self.bitrate, by) {
+            Ok(r) => {
+                self.error = None;
+                self.recording = Some(r);
+            }
+            Err(e) => self.record_failed(e),
+        }
+    }
+
+    /// End the recording. The file is finished off the window's thread, and collected by
+    /// `mind_recordings`.
+    fn stop_recording(&mut self) {
+        if let Some(r) = self.recording.take() {
+            r.stop();
+            self.saving.push(r);
+        }
+    }
+
+    /// Say why, and leave Auto Record off, or it would fail again every tick.
+    fn record_failed(&mut self, e: String) {
+        self.error = Some(e);
+        self.auto = None;
+    }
+
+    /// Collect the recordings that have ended, and let Auto Record start and stop its own.
+    fn mind_recordings(&mut self, s: &Arc<Shared>) {
+        // Ended by itself: another channel, a scan, or an error
+        if self.recording.as_ref().is_some_and(|r| !r.running()) {
+            self.stop_recording();
+        }
+        let (done, saving) = std::mem::take(&mut self.saving).into_iter().partition(Recording::ended);
+        self.saving = saving;
+        let done: Vec<Recording> = done;
+        if let Some(e) = done.iter().find_map(Recording::error) {
+            self.record_failed(e);
+        }
+        let osd = Osd::of(s, &self.channels, None);
+        let locked = osd.hlock && osd.vlock && osd.scan.is_none() && viewing(s).is_some();
+        let by = self.recording.as_ref().map(|r| r.by);
+        match self.auto.as_mut().and_then(|a| a.step(Instant::now(), locked, by)) {
+            Some(Step::Start) => self.record(s, By::Auto),
+            Some(Step::Stop) => self.stop_recording(),
+            None => {}
+        }
+    }
+
     fn video(&self, s: &Shared, readout: Option<String>) -> Page {
-        let post = s.post.load(Relaxed);
-        let frame = if post { s.post_frame.lock().unwrap() } else { s.frame.lock().unwrap() };
-        let osd = Osd::of(s, &self.channels, self.error.as_deref());
+        let frame = s.frame.lock().unwrap();
+        let osd = Osd { recording: self.recording.as_ref().map(Recording::clock), ..Osd::of(s, &self.channels, self.error.as_deref()) };
         // The decoder's lumas, unless they were made for the other shape
         let mine;
         let lumas = if frame.serial == 0 {
@@ -248,6 +334,12 @@ impl Fpv {
             pair("Lost", format!("{} usb, {} dec, {} gaps", short(s.lost_usb.load(Relaxed)), short(s.lost_video.load(Relaxed)), s.gaps.load(Relaxed))),
         ];
         rows.push(rule());
+        rows.push(pair("Recording", match &self.recording {
+            Some(r) if r.by == By::Auto => format!("{} auto", r.clock()),
+            Some(r) => r.clock(),
+            None if !self.saving.is_empty() => "Saving".to_string(),
+            None => "Off".to_string(),
+        }));
         match &self.stream {
             Some(st) => {
                 rows.push(pair("Stream", match st.viewers() {
@@ -298,7 +390,13 @@ impl Fpv {
             Setting::Antenna => &["Auto", "1", "2"],
             Setting::Picture => &["Tones", "1-bit", "Grey"],
             Setting::Fit => &["4:3", "Fill"],
+            Setting::Deinterlace => &["Sharp", "Bob"],
             Setting::Lna | Setting::Lpf | Setting::Digital => return at.to_string(),
+            Setting::Grey => &["Auto", "Off", "Always"],
+            Setting::Sharpness | Setting::Saturation => return format!("{}%", 10 * at),
+            Setting::Contrast => return format!("{}%", 50 + 10 * at),
+            Setting::Brightness => return format!("{:+}", 5 * at as i32 - 50),
+            Setting::Bitrate => return format!("{} Mbit/s", BITRATES[at]),
             _ => &["Off", "On"],
         };
         names[at].to_string()
@@ -306,6 +404,7 @@ impl Fpv {
 
     fn current(&self, s: &Shared, which: Setting) -> usize {
         let g = if s.auto_gain.load(Relaxed) { s.gain() } else { self.gain };
+        let look = *s.look.lock().unwrap();
         match which {
             Setting::Standard => s.standard.load(Relaxed) as usize,
             Setting::Rate => RATES.iter().position(|&r| r == s.view_rate.load(Relaxed)).unwrap_or(0),
@@ -317,13 +416,22 @@ impl Fpv {
             Setting::Lna => g.lna as usize,
             Setting::Lpf => g.lpf as usize,
             Setting::Digital => g.digital as usize,
-            Setting::CleanUp => s.post.load(Relaxed) as usize,
+            Setting::Deinterlace => !s.sharp.load(Relaxed) as usize,
+            Setting::Sharpness => look.sharpness as usize / 10,
+            Setting::NoiseFilter => look.noise_filter as usize,
+            Setting::LineRepair => look.line_repair as usize,
+            Setting::Brightness => (look.brightness + 50) as usize / 5,
+            Setting::Contrast => (look.contrast - 50) as usize / 10,
+            Setting::Saturation => look.saturation as usize / 10,
+            Setting::Grey => s.grey.load(Relaxed) as usize,
             Setting::AutoTune => s.afc.load(Relaxed) as usize,
             Setting::Strongest => s.to_strongest.load(Relaxed) as usize,
             Setting::Picture => self.tone as usize,
             Setting::Tune => 0,
             Setting::Fit => self.fit as usize,
             Setting::Stream => self.stream.is_some() as usize,
+            Setting::AutoRecord => self.auto.is_some() as usize,
+            Setting::Bitrate => BITRATES.iter().position(|&b| b == self.bitrate).unwrap_or(0),
         }
     }
 
@@ -362,7 +470,14 @@ impl Fpv {
                 }
                 self.send(Command::Gain(self.gain));
             }
-            Setting::CleanUp => s.post.store(at == 1, Relaxed),
+            Setting::Deinterlace => s.sharp.store(at == 0, Relaxed),
+            Setting::Sharpness => s.look.lock().unwrap().sharpness = 10 * at as u8,
+            Setting::NoiseFilter => s.look.lock().unwrap().noise_filter = at == 1,
+            Setting::LineRepair => s.look.lock().unwrap().line_repair = at == 1,
+            Setting::Brightness => s.look.lock().unwrap().brightness = 5 * at as i8 - 50,
+            Setting::Contrast => s.look.lock().unwrap().contrast = 50 + 10 * at as u8,
+            Setting::Saturation => s.look.lock().unwrap().saturation = 10 * at as u8,
+            Setting::Grey => s.grey.store(at as u8, Relaxed),
             Setting::AutoTune => s.afc.store(at == 1, Relaxed),
             Setting::Strongest => s.to_strongest.store(at == 1, Relaxed),
             Setting::Picture => self.tone = [Tone::Tones, Tone::Bits, Tone::Grey][at],
@@ -371,6 +486,15 @@ impl Fpv {
                 self.fit = [Fit::Box, Fit::Fill][at];
                 s.fill.store(self.fit == Fit::Fill, Relaxed);
             }
+            // PTT does not stop what this started, so turning it off does
+            Setting::AutoRecord if at == 0 => {
+                self.auto = None;
+                if self.recording.as_ref().is_some_and(|r| r.by == By::Auto) {
+                    self.stop_recording();
+                }
+            }
+            Setting::AutoRecord => self.auto = Some(Auto::default()),
+            Setting::Bitrate => self.bitrate = BITRATES[at],
             Setting::Stream if at == 0 => self.stream = None,
             Setting::Stream => {
                 let shared = self.radio().map(|r| r.shared.clone());
@@ -467,6 +591,16 @@ impl App for Fpv {
             return false;
         }
         let Some(s) = self.radio().map(|r| r.shared.clone()) else { return false };
+        // On every page, and with the keys hidden, which it leaves so. What Auto Record
+        // started is not PTT's to stop
+        if key == Key::Ptt {
+            match self.recording.as_ref().map(|r| r.by) {
+                None => self.record(&s, By::Ptt),
+                Some(By::Ptt) => self.stop_recording(),
+                Some(By::Auto) => {}
+            }
+            return true;
+        }
         // With the keys hidden, a key only brings them back: pressed blind, it would
         // otherwise do whatever the slot under the finger does, Close included
         if self.hidden {
@@ -535,14 +669,22 @@ impl App for Fpv {
                 self.error = Some(e);
             }
             self.meter.update(s.input.load(Relaxed));
+            self.mind_recordings(&s);
+            self.keep_channel(&s, KEEP_AFTER);
         }
     }
 
     fn close(&mut self) {
         // The radio closed before the chip goes back: powering it off under a reader
         // leaves it stuck. A start still running is waited for, so it cannot take the chip
-        // after the app has given it back. The stream goes first: it reads the radio.
+        // after the app has given it back. The recordings and the stream go first: they
+        // read the radio. A recording dropped is one saved.
+        self.recording = None;
+        self.saving.clear();
         self.stream = None;
+        if let Some(s) = self.radio().map(|r| r.shared.clone()) {
+            self.keep_channel(&s, 0);
+        }
         match std::mem::replace(&mut self.state, State::Failed(String::new())) {
             State::Starting(rx) => drop(rx.recv()),
             State::Running(r) => drop(r),
@@ -552,8 +694,24 @@ impl App for Fpv {
     }
 }
 
+/// Where the last channel's name is kept: the app's own file under the user's config.
+fn channel_path() -> Option<std::path::PathBuf> {
+    let base = std::env::var_os("XDG_CONFIG_HOME")
+        .map(std::path::PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| std::path::Path::new(&h).join(".config")))?;
+    Some(base.join("fpv-receiver").join("channel"))
+}
+
+fn channel_named(name: &str) -> Option<usize> {
+    channels::all().iter().position(|c| c.name() == name)
+}
+
+fn last_channel() -> Option<usize> {
+    channel_named(std::fs::read_to_string(channel_path()?).ok()?.trim())
+}
+
 /// Take the chip if it is not held yet and start the radio, on a thread of its own, on
-/// the first channel.
+/// the last channel watched.
 fn start(live: Arc<AtomicBool>) -> Receiver<Result<Radio, String>> {
     let (tx, rx) = mpsc::channel();
     std::thread::spawn(move || {
@@ -566,7 +724,7 @@ fn start(live: Arc<AtomicBool>) -> Receiver<Result<Radio, String>> {
             // colour costs most of a slow core. The stream turns it on while it has viewers
             let radio = Radio::start(GAIN, true, throttled(live))?;
             radio.shared.colour.store(false, Relaxed);
-            let first = channels::all().iter().position(|c| c.name() == FIRST).unwrap_or(0);
+            let first = last_channel().or_else(|| channel_named(FIRST)).unwrap_or(0);
             radio.send(Command::View(first));
             Ok(radio)
         })();
@@ -604,6 +762,8 @@ struct Osd {
     /// The scan's progress, percent, while it runs.
     scan: Option<u32>,
     error: bool,
+    /// How long the recording is, while there is one.
+    recording: Option<String>,
 }
 
 impl Osd {
@@ -619,6 +779,7 @@ impl Osd {
             vlock: s.vlock.load(Relaxed) > 15,
             scan: s.scanning.load(Relaxed).then(|| (f32::from_bits(s.scan_progress.load(Relaxed)) * 100.0) as u32),
             error: error.is_some(),
+            recording: None,
         }
     }
 
@@ -669,14 +830,27 @@ fn video_page(lumas: Option<&[u8]>, osd: &Osd, fit: Fit, tone: Tone, levels: Lev
             texts.push(label(left_mid, top + 14, osd.mhz.clone(), 1, 0));
             texts.push(label(right_mid, top, sync.into(), 1, 0));
             texts.push(label(right_mid, top + 14, right, 1, 0));
+            if let Some(clock) = &osd.recording {
+                texts.push(label(left_mid, top + 32, "REC".into(), 1, 0));
+                texts.push(label(left_mid, top + 44, clock.clone(), 1, 0));
+            }
         }
         Fit::Fill if osd.scan.is_some() || !(osd.hlock && osd.vlock) || osd.error => {
             let top = picture::VIDEO_Y;
             surface.rect(0, top, i32::from(PANEL_W), 13, flipctl_app::theme::color::BLACK);
-            texts.push(label(3, top, format!("{} {}", osd.name, osd.mhz), 1, -1));
+            let rec = osd.recording.as_ref().map_or(String::new(), |clock| format!("  REC {clock}"));
+            texts.push(label(3, top, format!("{} {}{rec}", osd.name, osd.mhz), 1, -1));
             texts.push(label(i32::from(PANEL_W) - 3, top, format!("{sync} {right}").trim_end().to_string(), 1, 1));
         }
-        Fit::Fill => {}
+        Fit::Fill => {
+            if let Some(clock) = &osd.recording {
+                // Only as much of the picture as the words need
+                let line = format!("REC {clock}");
+                let w = i32::from(flipctl_app::font::ROW.text_width(&line)) + 6;
+                surface.rect(0, picture::VIDEO_Y, w, 13, flipctl_app::theme::color::BLACK);
+                texts.push(label(3, picture::VIDEO_Y, line, 1, -1));
+            }
+        }
     }
     Page::canvas(flipctl_app::picture(&surface), texts)
 }
@@ -765,16 +939,25 @@ enum Setting {
     Lna,
     Lpf,
     Digital,
-    CleanUp,
+    Deinterlace,
+    Sharpness,
+    NoiseFilter,
+    LineRepair,
+    Brightness,
+    Contrast,
+    Saturation,
+    Grey,
     AutoTune,
     Strongest,
     Picture,
     Tune,
     Fit,
     Stream,
+    AutoRecord,
+    Bitrate,
 }
 
-const SETTINGS: [Setting; 14] = [
+const SETTINGS: [Setting; 23] = [
     Setting::Fit,
     Setting::Picture,
     Setting::Tune,
@@ -785,10 +968,19 @@ const SETTINGS: [Setting; 14] = [
     Setting::Lna,
     Setting::Lpf,
     Setting::Digital,
-    Setting::CleanUp,
+    Setting::Deinterlace,
+    Setting::Sharpness,
+    Setting::NoiseFilter,
+    Setting::LineRepair,
+    Setting::Brightness,
+    Setting::Contrast,
+    Setting::Saturation,
+    Setting::Grey,
     Setting::AutoTune,
     Setting::Strongest,
     Setting::Stream,
+    Setting::AutoRecord,
+    Setting::Bitrate,
 ];
 
 const RATES: [u32; 3] = [20_000_000, 40_000_000, 80_000_000];
@@ -803,13 +995,22 @@ impl Setting {
             Setting::Lna => "LNA",
             Setting::Lpf => "Filter gain",
             Setting::Digital => "Digital gain",
-            Setting::CleanUp => "Clean up",
+            Setting::Deinterlace => "Deinterlace",
+            Setting::Sharpness => "Sharpness",
+            Setting::NoiseFilter => "Noise filter",
+            Setting::LineRepair => "Line repair",
+            Setting::Brightness => "Brightness",
+            Setting::Contrast => "Contrast",
+            Setting::Saturation => "Saturation",
+            Setting::Grey => "Black and white",
             Setting::AutoTune => "Auto-tune",
             Setting::Strongest => "Best after scan",
             Setting::Picture => "Picture",
-            Setting::Tune => "Contrast, brightness",
+            Setting::Tune => "Screen contrast, brightness",
             Setting::Fit => "Shape",
             Setting::Stream => "Stream",
+            Setting::AutoRecord => "Auto Record",
+            Setting::Bitrate => "Bitrate",
         }
     }
 }
@@ -820,7 +1021,11 @@ fn options(which: Setting) -> usize {
         Setting::Standard | Setting::Rate | Setting::Antenna | Setting::Picture => 3,
         Setting::Lna => 6,
         Setting::Lpf => 10,
+        Setting::Sharpness | Setting::Contrast => 11,
+        Setting::Brightness | Setting::Saturation => 21,
+        Setting::Grey => 3,
         Setting::Digital => 13,
+        Setting::Bitrate => BITRATES.len(),
         _ => 2,
     }
 }
@@ -890,7 +1095,7 @@ mod tests {
     }
 
     fn osd(locked: bool) -> Osd {
-        Osd { name: "R5".into(), mhz: "5806".into(), hlock: locked, vlock: locked, ..Osd::default() }
+        Osd { recording: Some("12:05".into()), name: "R5".into(), mhz: "5806".into(), hlock: locked, vlock: locked, ..Osd::default() }
     }
 
     /// The frame as the panel gets it, left in target/render when `FPV_RENDER=1` asks.

@@ -35,3 +35,11 @@ pub fn pin_to(cpus: &[usize]) {
         libc::sched_setaffinity(0, std::mem::size_of::<libc::cpu_set_t>(), &set);
     }
 }
+
+/// Let threads at the usual priority go before the calling one.
+pub fn yield_to_others() {
+    unsafe {
+        // For Linux, 0 is this thread alone
+        libc::setpriority(libc::PRIO_PROCESS, 0, 5);
+    }
+}

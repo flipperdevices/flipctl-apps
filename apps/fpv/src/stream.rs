@@ -21,7 +21,7 @@ use std::time::{Duration, Instant};
 use crate::dsp::video::{HEIGHT, WIDTH};
 use crate::jpeg;
 use crate::pin;
-use crate::radio::Shared;
+use crate::radio::{ColourUse, Shared};
 
 /// For the 5.8 GHz band, and free of the usual 8080 and flipctl's own 8899.
 pub const PORT: u16 = 5858;
@@ -96,7 +96,6 @@ impl Drop for Viewer {
 
 pub struct Stream {
     hub: Arc<Hub>,
-    radio: Arc<Shared>,
     listener: TcpListener,
     threads: Vec<JoinHandle<()>>,
 }
@@ -124,7 +123,7 @@ impl Stream {
                 .map_err(threads)?
             },
             {
-                let (hub, radio) = (hub.clone(), radio.clone());
+                let hub = hub.clone();
                 std::thread::Builder::new().name("fpv-jpeg".into()).spawn(move || {
                     pin::pin_to(&CPUS);
                     encode(&hub, &radio);
@@ -132,7 +131,7 @@ impl Stream {
                 .map_err(threads)?
             },
         ];
-        Ok(Stream { hub, radio, listener, threads })
+        Ok(Stream { hub, listener, threads })
     }
 
     pub fn viewers(&self) -> usize {
@@ -149,7 +148,6 @@ impl Drop for Stream {
         for t in self.threads.drain(..) {
             let _ = t.join();
         }
-        self.radio.colour.store(false, Relaxed);
     }
 }
 
@@ -167,15 +165,16 @@ fn accept(listener: &TcpListener, hub: &Arc<Hub>) {
 }
 
 /// The latest frame as a JPEG, at most once per FRAME, and only while someone watches.
-fn encode(hub: &Hub, radio: &Shared) {
+fn encode(hub: &Hub, radio: &Arc<Shared>) {
     // The library loaded in Stream::start, so only its own allocation can fail here
     let Ok(mut encoder) = jpeg::Encoder::new(WIDTH, HEIGHT) else { return };
     let mut pixels = vec![0u8; WIDTH * HEIGHT * 3];
     let (mut seen, mut last) = (0u64, Instant::now() - FRAME);
+    let mut colour = None;
     while !hub.quit.load(Relaxed) {
         let watched = hub.viewers.load(Relaxed) > 0;
-        if radio.colour.load(Relaxed) != watched {
-            radio.colour.store(watched, Relaxed);
+        if colour.is_some() != watched {
+            colour = watched.then(|| ColourUse::new(radio));
         }
         if !watched {
             let l = hub.latest.lock().unwrap();
@@ -188,9 +187,8 @@ fn encode(hub: &Hub, radio: &Shared) {
         if !wait.is_zero() {
             std::thread::sleep(wait);
         }
-        // The cleaned-up frame while the clean-up is on, as the panel shows
         let serial = {
-            let f = if radio.post.load(Relaxed) { radio.post_frame.lock().unwrap() } else { radio.frame.lock().unwrap() };
+            let f = radio.frame.lock().unwrap();
             if f.serial != seen {
                 pixels.copy_from_slice(&f.pixels);
             }
@@ -209,7 +207,6 @@ fn encode(hub: &Hub, radio: &Shared) {
         l.jpeg = jpeg;
         hub.changed.notify_all();
     }
-    radio.colour.store(false, Relaxed);
 }
 
 /// The path a GET asks for, without its query; None for anything else.

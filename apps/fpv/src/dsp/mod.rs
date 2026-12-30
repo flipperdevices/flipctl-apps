@@ -8,10 +8,14 @@
 
 pub mod chroma;
 pub mod fm;
+pub mod follow;
 pub mod halfband;
 pub mod linesync;
+pub mod noise;
+pub mod render;
 pub mod shift;
 pub mod split;
+pub mod v4;
 pub mod video;
 
 /// Samples per second into the discriminator.

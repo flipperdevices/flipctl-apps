@@ -23,12 +23,18 @@ crossbeam-channel = "0.5"
 libc = "0.2"
 rustfft = "6.4"
 qrcodegen = "1.8"
+# Cisco's H.264 encoder for the recordings, built from source by `cc` and linked
+# statically. It is C++, and build.rs links its runtime statically too, so the binary
+# still needs only libc, libm and libgcc_s.
+openh264 = { version = "0.9", default-features = false, features = ["source"] }
 
 [dev-dependencies]
 flipctl-app = { git = "https://github.com/flipperdevices/flipctl", rev = "82f988e80571abdf8b9498f95eeed14737e08bd2", features = ["render"] }
 
 [build-dependencies]
 flipctl-app = { git = "https://github.com/flipperdevices/flipctl", rev = "82f988e80571abdf8b9498f95eeed14737e08bd2", features = ["build"] }
+# The C++ compiler cc would pick for the target, to find its static runtime.
+cc = "1"
 
 # Speed, not size, unlike the other apps: the decoder runs on three cores at 20 to 80
 # million samples a second, and the receiver measured its budget at opt-level 3.

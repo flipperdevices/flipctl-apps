@@ -37,9 +37,15 @@ pub struct ChromaDemod {
     re: Vec<f32>,
     im: Vec<f32>,
     lowpass: ComplexLowPass<6>,
+    fsc: f64,
+    rate: f64,
+    /// Outputs so far.
+    given: u64,
 }
 
 const TABLE: usize = 1024;
+/// Input samples from an output's place to the middle of what the filter made it from.
+const DELAY: f64 = 12.0;
 
 impl ChromaDemod {
     pub fn new(fsc: f64, rate: f64) -> ChromaDemod {
@@ -47,10 +53,14 @@ impl ChromaDemod {
         let cos = (0..TABLE).map(|k| (w * k as f64).cos() as f32).collect();
         let sin = (0..TABLE).map(|k| (w * k as f64).sin() as f32).collect();
         let a = w * TABLE as f64;
-        ChromaDemod { cos, sin, step: (a.cos(), a.sin()), base: (1.0, 0.0), pos: 0, re: Vec::new(), im: Vec::new(), lowpass: ComplexLowPass::new(CHROMA_CUTOFF) }
+        ChromaDemod { cos, sin, step: (a.cos(), a.sin()), base: (1.0, 0.0), pos: 0, re: Vec::new(), im: Vec::new(), lowpass: ComplexLowPass::new(CHROMA_CUTOFF), fsc, rate, given: 0 }
     }
 
-    pub fn process(&mut self, x: &[f32], out_re: &mut Vec<f32>, out_im: &mut Vec<f32>) {
+    /// The carrier's phase, in turns, at the first output of `process`, which it returns: the
+    /// filter's delay is in it, so it goes with the brightness filter's output as well.
+    pub fn process(&mut self, x: &[f32], out_re: &mut Vec<f32>, out_im: &mut Vec<f32>) -> f64 {
+        let turns = self.fsc / self.rate * (2.0 * self.given as f64 - DELAY);
+        let had = out_re.len();
         self.re.clear();
         self.im.clear();
         self.re.resize(x.len(), 0.0);
@@ -75,6 +85,8 @@ impl ChromaDemod {
             }
         }
         self.lowpass.process(&self.re, &self.im, out_re, out_im);
+        self.given += (out_re.len() - had) as u64;
+        turns.fract()
     }
 }
 
@@ -99,6 +111,35 @@ mod tests {
             assert!(gain(fsc) < 1e-6, "carrier: {}", gain(fsc));
             assert!(gain(7e6) < 0.02, "7 MHz: {}", gain(7e6));
         }
+    }
+
+    #[test]
+    fn tells_the_carriers_phase_where_it_puts_colour() {
+        // Put back on the carrier, a tone near it is what the brightness filter's output has
+        // of the same tone, in place
+        let rate = 20e6;
+        let tone = |f: f64, t: f64| (std::f64::consts::TAU * f * t / rate).cos();
+        let x: Vec<f32> = (0..4000).map(|i| tone(NTSC_FSC + 2e5, i as f64) as f32).collect();
+        let mut d = ChromaDemod::new(NTSC_FSC, rate);
+        let (mut re, mut im, mut slow) = (Vec::new(), Vec::new(), Vec::new());
+        let mut worst = 0f64;
+        // A slow tone tells where the brightness filter puts input sample 0
+        let y: Vec<f32> = (0..4000).map(|i| tone(1e5, i as f64) as f32).collect();
+        crate::dsp::halfband::RealLowPass::<6>::new(&luma_taps(NTSC_FSC, rate)).process(&y, &mut slow);
+        let place = (0..80).map(|k| k as f64 / 2.0 - 20.0).min_by(|a, b| {
+            let off = |d: f64| (200..1500).map(|k| (f64::from(slow[k]) - tone(1e5, 2.0 * k as f64 - d)).powi(2)).sum::<f64>();
+            off(*a).total_cmp(&off(*b))
+        });
+        for part in x.chunks(700) {
+            let from = re.len();
+            let phase = d.process(part, &mut re, &mut im);
+            for k in from.max(100)..re.len() {
+                let a = std::f64::consts::TAU * (phase + (k - from) as f64 * NTSC_FSC * 2.0 / rate);
+                let back = 2.0 * (f64::from(re[k]) * a.cos() - f64::from(im[k]) * a.sin());
+                worst = worst.max((back - tone(NTSC_FSC + 2e5, 2.0 * k as f64 - place.unwrap())).abs());
+            }
+        }
+        assert!(worst < 0.05, "off by {worst}, brightness {place:?} samples late");
     }
 
     #[test]
