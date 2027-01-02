@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// flipctl
 # name = "Thermals"
-# version = "1.0.1"
+# version = "1.0.2"
 # icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAAUElEQVR42r2RSQ7AMAgDGZT/f9m99GBFoVnUdo4gg8ERBbqJHVxQiXNnmA9pq0KA5Y295e83/nOjJAGMIvFazkRVL+Mt3JbTW2WW39ODjrgATw9nznKLd0AAAAAASUVORK5CYII="
 # status = true
 # ///
@@ -144,15 +144,17 @@ def hwmon_only(known: set[str], covered: set[bytes]) -> list[tuple[str, int]]:
     whose only label is "temp", and matching on the label would show the pack
     twice under a name that says nothing.
     """
-    out = []
     if not HWMON.is_dir():
-        return out
+        return []
+    readings = []
+    devices: dict[str, set[int]] = {}
     for chip in sorted(HWMON.glob("hwmon*"), key=lambda p: index(p, "hwmon")):
         chip_name = read(chip / "name")
         if not chip_name or chip_name.replace("_", "-") in known:
             continue
         if phandle(chip / "device/of_node/phandle") in covered:
             continue
+        number = index(chip, "hwmon")
         inputs = sorted(chip.glob("temp*_input"))
         for path in inputs:
             value = milli(path)
@@ -164,8 +166,13 @@ def hwmon_only(known: set[str], covered: set[bytes]) -> list[tuple[str, int]]:
             # label only helps when it says more than "temp".
             if len(inputs) > 1:
                 name = f"{name} {extra or path.name.split('_')[0]}"
-            out.append((name, value))
-    return out
+            devices.setdefault(name, set()).add(number)
+            readings.append((number, name, value))
+    # Use the hwmon number only where different chips share a visible label.
+    return [
+        (f"#{number} {name}" if len(devices[name]) > 1 else name, value)
+        for number, name, value in readings
+    ]
 
 
 def sensors() -> list[tuple[str, int]]:
